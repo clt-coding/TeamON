@@ -13,7 +13,7 @@ describe("PlayerCard", () => {
     expect(screen.getByText(String(player.age))).toBeInTheDocument();
     expect(screen.getByText(player.title)).toBeInTheDocument();
     expect(screen.getByText(player.languages.join(" / "))).toBeInTheDocument();
-    expect(screen.getByTitle(player.country)).toHaveTextContent(player.flag);
+    expect(screen.getByTitle("Polska")).toHaveTextContent(player.flag);
     expect(screen.getByTitle("Support")).toHaveTextContent("Support");
     expect(screen.getByRole("img", { name: "Online" })).toBeInTheDocument();
     expect(screen.queryByText(/online/i)).not.toBeInTheDocument();
@@ -80,6 +80,7 @@ describe("PlayerCard", () => {
       language: "EN",
     });
     expect(screen.getByText(`${player.yearsPlaying} yrs`)).toBeInTheDocument();
+    expect(screen.getByTitle("Poland")).toHaveTextContent(player.flag);
     expect(screen.getByRole("list", { name: "Favourite champions" })).toBeInTheDocument();
   });
 

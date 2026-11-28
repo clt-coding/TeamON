@@ -21,7 +21,7 @@ export type Player = {
   id: number;
   username: string;
   age: number;
-  country: string;
+  /** ISO country code ("PL", "DE"…); the name is shown in the UI language via countryName(). */
   flag: string;
   languages: string[];
   /** Roles the player plays; the first one is their main role. */

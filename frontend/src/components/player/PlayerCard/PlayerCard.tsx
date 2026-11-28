@@ -1,6 +1,6 @@
 import { displayRoles } from "../../../data/positions";
 import { rankEmblem } from "../../../data/ranks";
-import { useTranslation } from "../../../i18n";
+import { countryName, useTranslation } from "../../../i18n";
 import type { Player } from "../../../types";
 import { cx } from "../../../utils/cx";
 import { Icon } from "../../ui/Icon";
@@ -16,7 +16,7 @@ export interface PlayerCardProps {
 }
 
 export function PlayerCard({ player, onOpen, className }: PlayerCardProps) {
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
   return (
     <button
       type="button"
@@ -75,7 +75,7 @@ export function PlayerCard({ player, onOpen, className }: PlayerCardProps) {
 
       <div className={styles.meta}>
         <span>
-          <b className="flag" title={player.country}>
+          <b className="flag" title={countryName(player.flag, language)}>
             {player.flag}
           </b>
           {player.languages.join(" / ")}

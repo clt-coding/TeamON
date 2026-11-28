@@ -11,8 +11,15 @@ describe("ProfileHeader", () => {
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(
       `${player.username} ${player.age}`,
     );
-    expect(screen.getByText(new RegExp(player.country))).toBeInTheDocument();
+    expect(screen.getByText(/Niemcy/)).toBeInTheDocument();
     expect(screen.getByRole("img")).toHaveAttribute("src", player.image);
+  });
+
+  it("names the country in English when EN is selected", () => {
+    renderWithProviders(<ProfileHeader player={player} isOwnProfile={false} />, {
+      language: "EN",
+    });
+    expect(screen.getByText(/Germany/)).toBeInTheDocument();
   });
 
   it("offers an invite on someone else's profile", () => {
