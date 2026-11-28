@@ -1,6 +1,7 @@
+import { displayRoles } from "../../../../data/positions";
 import { Button } from "../../../../components/ui/Button";
 import { Icon } from "../../../../components/ui/Icon";
-import { useTranslation } from "../../../../i18n";
+import { countryName, useTranslation } from "../../../../i18n";
 import type { Player } from "../../../../types";
 import styles from "./ProfileHeader.module.css";
 
@@ -10,7 +11,7 @@ export interface ProfileHeaderProps {
 }
 
 export function ProfileHeader({ player, isOwnProfile }: ProfileHeaderProps) {
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
   return (
     <section className={styles.hero}>
       <div className={styles.image}>
@@ -23,11 +24,11 @@ export function ProfileHeader({ player, isOwnProfile }: ProfileHeaderProps) {
           {player.username} <b>{player.age}</b>
         </h1>
         <p>
-          <b className="flag">{player.flag}</b> {player.country}
+          <b className="flag">{player.flag}</b> {countryName(player.flag, language)}
           <i />
           {player.languages.join(" / ")}
           <i />
-          {player.position} · {player.rank}
+          {displayRoles(player.positions).join(" / ")} · {player.rank}
         </p>
       </div>
       {isOwnProfile ? (

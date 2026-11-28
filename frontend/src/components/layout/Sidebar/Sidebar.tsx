@@ -1,8 +1,11 @@
 import { useState } from "react";
 import { Icon } from "../../ui/Icon";
-import { POSITIONS, positionMarks } from "../../../data/positions";
+import { RoleIcon } from "../../ui/RoleIcon";
+import { GAME_MODES } from "../../../data/gameModes";
+import { POSITIONS } from "../../../data/positions";
+import type { VoiceChatFilter } from "../../../data/voiceChat";
 import { useTranslation } from "../../../i18n";
-import type { Position } from "../../../types";
+import type { GameMode, Position } from "../../../types";
 import { cx } from "../../../utils/cx";
 import styles from "./Sidebar.module.css";
 
@@ -13,25 +16,40 @@ export interface SidebarProps {
   onCollapsedChange: (collapsed: boolean) => void;
   positions: Position[];
   onPositionsChange: (positions: Position[]) => void;
+  gameModes?: GameMode[];
+  onGameModesChange?: (gameModes: GameMode[]) => void;
+  voiceChat?: VoiceChatFilter;
+  onVoiceChatChange?: (voiceChat: VoiceChatFilter) => void;
+  /** Language code to filter by (e.g. "PL"); "" means any language. */
+  language?: string;
+  onLanguageChange?: (language: string) => void;
 }
+
+/** Adds the item if missing, removes it if present. */
+function toggle<T>(list: T[], item: T): T[] {
+  return list.includes(item) ? list.filter((value) => value !== item) : [...list, item];
+}
+
+const count = (n: number) => (n ? String(n).padStart(2, "0") : "");
 
 export function Sidebar({
   collapsed,
   onCollapsedChange,
   positions,
   onPositionsChange,
+  gameModes = [],
+  onGameModesChange = () => {},
+  voiceChat = "any",
+  onVoiceChatChange = () => {},
+  language = "",
+  onLanguageChange = () => {},
 }: SidebarProps) {
   const { t } = useTranslation();
   const [searchType, setSearchType] = useState<SearchType>("player");
-  const [voiceChat, setVoiceChat] = useState(true);
+  // Clicking the active option again turns the filter off.
+  const pickVoiceChat = (value: VoiceChatFilter) =>
+    onVoiceChatChange(voiceChat === value ? "any" : value);
 
-  const togglePosition = (position: Position) => {
-    onPositionsChange(
-      positions.includes(position)
-        ? positions.filter((item) => item !== position)
-        : [...positions, position],
-    );
-  };
 
   return (
     <aside className={cx(styles.sidebar, collapsed && styles.collapsed)}>
@@ -75,19 +93,36 @@ export function Sidebar({
           </div>
           <div className={styles.filterGroup}>
             <label>
-              {t("sidebar.position")}{" "}
-              <span>{positions.length ? `0${positions.length}` : ""}</span>
+              {t("sidebar.gameMode")} <span>{count(gameModes.length)}</span>
+            </label>
+            <div className={cx(styles.positionList, styles.modeList)}>
+              {GAME_MODES.map((mode) => (
+                <button
+                  type="button"
+                  key={mode}
+                  onClick={() => onGameModesChange(toggle(gameModes, mode))}
+                  aria-pressed={gameModes.includes(mode)}
+                  className={cx(gameModes.includes(mode) && styles.selected)}
+                >
+                  {mode}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className={styles.filterGroup}>
+            <label>
+              {t("sidebar.role")} <span>{count(positions.length)}</span>
             </label>
             <div className={styles.positionList}>
               {POSITIONS.map((position) => (
                 <button
                   type="button"
                   key={position}
-                  onClick={() => togglePosition(position)}
+                  onClick={() => onPositionsChange(toggle(positions, position))}
                   aria-pressed={positions.includes(position)}
                   className={cx(positions.includes(position) && styles.selected)}
                 >
-                  <span>{positionMarks[position]}</span>
+                  <RoleIcon role={position} className={styles.roleIcon} />
                   {position}
                 </button>
               ))}
@@ -95,11 +130,15 @@ export function Sidebar({
           </div>
           <div className={styles.filterGroup}>
             <label htmlFor="language-filter">{t("sidebar.language")}</label>
-            <select id="language-filter">
-              <option>{t("sidebar.anyLanguage")}</option>
-              <option>{t("sidebar.polish")}</option>
-              <option>{t("sidebar.english")}</option>
-              <option>{t("sidebar.german")}</option>
+            <select
+              id="language-filter"
+              value={language}
+              onChange={(event) => onLanguageChange(event.target.value)}
+            >
+              <option value="">{t("sidebar.anyLanguage")}</option>
+              <option value="PL">{t("sidebar.polish")}</option>
+              <option value="EN">{t("sidebar.english")}</option>
+              <option value="DE">{t("sidebar.german")}</option>
             </select>
           </div>
           <div className={cx(styles.filterGroup, styles.voiceFilter)}>
@@ -107,17 +146,17 @@ export function Sidebar({
             <div>
               <button
                 type="button"
-                className={cx(voiceChat && styles.active)}
-                aria-pressed={voiceChat}
-                onClick={() => setVoiceChat(true)}
+                className={cx(voiceChat === "yes" && styles.active)}
+                aria-pressed={voiceChat === "yes"}
+                onClick={() => pickVoiceChat("yes")}
               >
                 {t("sidebar.yes")}
               </button>
               <button
                 type="button"
-                className={cx(!voiceChat && styles.active)}
-                aria-pressed={!voiceChat}
-                onClick={() => setVoiceChat(false)}
+                className={cx(voiceChat === "no" && styles.active)}
+                aria-pressed={voiceChat === "no"}
+                onClick={() => pickVoiceChat("no")}
               >
                 {t("sidebar.no")}
               </button>
@@ -126,7 +165,12 @@ export function Sidebar({
           <button
             type="button"
             className={styles.clearFilters}
-            onClick={() => onPositionsChange([])}
+            onClick={() => {
+              onPositionsChange([]);
+              onGameModesChange([]);
+              onVoiceChatChange("any");
+              onLanguageChange("");
+            }}
           >
             {t("sidebar.clearFilters")}
           </button>

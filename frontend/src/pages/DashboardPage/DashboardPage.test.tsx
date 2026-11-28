@@ -21,8 +21,41 @@ describe("DashboardPage", () => {
 
   it("filters by position", async () => {
     renderWithProviders(<DashboardPage />);
-    await userEvent.click(screen.getByRole("button", { name: /Jungle/ }));
-    expect(cardHeadings()).toEqual(["Vexon"]);
+    await userEvent.click(screen.getByRole("button", { name: /Jungle/, pressed: false }));
+    // Everyone who plays Jungle, as a main or extra role (Noir plays Fill).
+    expect(cardHeadings().sort()).toEqual(["Noir", "Pixel", "Rewen", "Vexon"]);
+  });
+
+  it("filters by game mode", async () => {
+    renderWithProviders(<DashboardPage />);
+    await userEvent.click(screen.getByRole("button", { name: "Arena", pressed: false }));
+    expect(cardHeadings().sort()).toEqual(["Kairos", "Soren"]);
+  });
+
+  it("filters by voice chat", async () => {
+    renderWithProviders(<DashboardPage />);
+    await userEvent.click(screen.getByRole("button", { name: "Nie" }));
+    expect(cardHeadings()).toEqual(["Soren"]);
+    await userEvent.click(screen.getByRole("button", { name: "Tak" }));
+    expect(cardHeadings()).toHaveLength(players.length - 1);
+    expect(cardHeadings()).not.toContain("Soren");
+  });
+
+  it("filters by language", async () => {
+    renderWithProviders(<DashboardPage />);
+    await userEvent.selectOptions(screen.getByLabelText("JĘZYK"), "Niemiecki");
+    expect(cardHeadings()).toEqual(["Kairos"]);
+    await userEvent.selectOptions(screen.getByLabelText("JĘZYK"), "Dowolny język");
+    expect(cardHeadings()).toHaveLength(players.length);
+  });
+
+  it("switches between newest and oldest first", async () => {
+    renderWithProviders(<DashboardPage />);
+    expect(cardHeadings()[0]).toBe("Nyxie");
+    await userEvent.click(screen.getByRole("button", { name: "Sortowanie: NAJNOWSZE" }));
+    expect(screen.getByRole("button", { name: "Sortowanie: NAJSTARSZE" })).toBeInTheDocument();
+    expect(cardHeadings()[0]).toBe("Pixel");
+    expect(cardHeadings().at(-1)).toBe("Nyxie");
   });
 
   it("filters by search text", async () => {

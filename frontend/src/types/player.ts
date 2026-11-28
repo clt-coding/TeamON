@@ -1,5 +1,14 @@
 export type Position = "Top" | "Jungle" | "Mid" | "Bot" | "Support";
 
+export type GameMode =
+  | "Solo/Duo"
+  | "Flex"
+  | "5v5 ranked"
+  | "Draft"
+  | "ARAM"
+  | "Arena"
+  | "Classic";
+
 export type Language = "PL" | "EN";
 
 export type Game = {
@@ -12,10 +21,15 @@ export type Player = {
   id: number;
   username: string;
   age: number;
-  country: string;
+  /** ISO country code ("PL", "DE"…); the name is shown in the UI language via countryName(). */
   flag: string;
   languages: string[];
-  position: Position;
+  /** Roles the player plays; the first one is their main role. */
+  positions: Position[];
+  /** Game modes the player wants to play. */
+  gameModes: GameMode[];
+  /** When the listing was posted (ISO date), used for newest/oldest sorting. */
+  postedAt: string;
   rank: string;
   /** Short listing headline, e.g. "Szukam osoby do grania wieczorkami :)" */
   title: string;

@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router";
 import { Button } from "../../ui/Button";
 import { Icon } from "../../ui/Icon";
-import { useTranslation } from "../../../i18n";
+import { countryName, useTranslation } from "../../../i18n";
 import { profilePath } from "../../../routes";
 import type { Player } from "../../../types";
 import styles from "./ListingDetailModal.module.css";
@@ -18,7 +18,7 @@ const initials = (name: string) =>
 export function ListingDetailModal({ player, onClose }: ListingDetailModalProps) {
   const [sent, setSent] = useState(false);
   const navigate = useNavigate();
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -60,7 +60,7 @@ export function ListingDetailModal({ player, onClose }: ListingDetailModalProps)
               {player.username}, {player.age}
             </h3>
             <p>
-              <b className="flag">{player.flag}</b> {player.country} ·{" "}
+              <b className="flag">{player.flag}</b> {countryName(player.flag, language)} ·{" "}
               {player.languages.join(" / ")}
             </p>
           </div>

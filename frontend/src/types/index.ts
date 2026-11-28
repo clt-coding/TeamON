@@ -1,1 +1,1 @@
-export type { Game, Language, Player, Position } from "./player";
+export type { Game, GameMode, Language, Player, Position } from "./player";

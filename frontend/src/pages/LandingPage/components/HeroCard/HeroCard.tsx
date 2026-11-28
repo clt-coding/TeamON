@@ -1,11 +1,12 @@
-import { positionMarks } from "../../../../data/positions";
-import { useTranslation } from "../../../../i18n";
+import { displayRoles } from "../../../../data/positions";
+import { RoleIcon } from "../../../../components/ui/RoleIcon";
+import { countryName, useTranslation } from "../../../../i18n";
 import type { Player } from "../../../../types";
 import styles from "./HeroCard.module.css";
 
 /** "Recently joined" showcase card on the landing page. */
 export function HeroCard({ player }: { player: Player }) {
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
   return (
     <div className={styles.card}>
       <div className={styles.top}>
@@ -19,11 +20,11 @@ export function HeroCard({ player }: { player: Player }) {
             {player.username} <span>{player.age}</span>
           </h3>
           <p>
-            <span className="flag">{player.flag}</span> {player.country} ·{" "}
+            <span className="flag">{player.flag}</span> {countryName(player.flag, language)} ·{" "}
             {player.languages.join(" / ")}
           </p>
         </div>
-        <span className="role-mark">{positionMarks[player.position]}</span>
+        <RoleIcon role={displayRoles(player.positions)[0]} />
       </div>
     </div>
   );
