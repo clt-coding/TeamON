@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { matchesVoiceChat, type VoiceChatFilter } from "../../data/voiceChat";
 import type { GameMode, Player, Position } from "../../types";
 
 export function filterPlayers(
@@ -6,10 +7,14 @@ export function filterPlayers(
   positions: Position[],
   search: string,
   gameModes: GameMode[] = [],
+  voiceChat: VoiceChatFilter = "any",
+  language = "",
 ) {
   const query = search.trim().toLowerCase();
   return players.filter(
     (player) =>
+      matchesVoiceChat(player, voiceChat) &&
+      (!language || player.languages.includes(language)) &&
       (!gameModes.length || player.gameModes.some((mode) => gameModes.includes(mode))) &&
       (!positions.length || player.positions.some((position) => positions.includes(position))) &&
       (player.username.toLowerCase().includes(query) ||
@@ -22,9 +27,11 @@ export function useFilteredPlayers(
   positions: Position[],
   search: string,
   gameModes: GameMode[] = [],
+  voiceChat: VoiceChatFilter = "any",
+  language = "",
 ) {
   return useMemo(
-    () => filterPlayers(players, positions, search, gameModes),
-    [players, positions, search, gameModes],
+    () => filterPlayers(players, positions, search, gameModes, voiceChat, language),
+    [players, positions, search, gameModes, voiceChat, language],
   );
 }

@@ -32,6 +32,23 @@ describe("DashboardPage", () => {
     expect(cardHeadings().sort()).toEqual(["Kairos", "Soren"]);
   });
 
+  it("filters by voice chat", async () => {
+    renderWithProviders(<DashboardPage />);
+    await userEvent.click(screen.getByRole("button", { name: "Nie" }));
+    expect(cardHeadings()).toEqual(["Soren"]);
+    await userEvent.click(screen.getByRole("button", { name: "Tak" }));
+    expect(cardHeadings()).toHaveLength(players.length - 1);
+    expect(cardHeadings()).not.toContain("Soren");
+  });
+
+  it("filters by language", async () => {
+    renderWithProviders(<DashboardPage />);
+    await userEvent.selectOptions(screen.getByLabelText("JĘZYK"), "Niemiecki");
+    expect(cardHeadings()).toEqual(["Kairos"]);
+    await userEvent.selectOptions(screen.getByLabelText("JĘZYK"), "Dowolny język");
+    expect(cardHeadings()).toHaveLength(players.length);
+  });
+
   it("filters by search text", async () => {
     renderWithProviders(<DashboardPage />);
     await userEvent.type(screen.getByPlaceholderText("Szukaj gracza..."), "pix");

@@ -3,6 +3,7 @@ import { Icon } from "../../ui/Icon";
 import { RoleIcon } from "../../ui/RoleIcon";
 import { GAME_MODES } from "../../../data/gameModes";
 import { POSITIONS } from "../../../data/positions";
+import type { VoiceChatFilter } from "../../../data/voiceChat";
 import { useTranslation } from "../../../i18n";
 import type { GameMode, Position } from "../../../types";
 import { cx } from "../../../utils/cx";
@@ -17,6 +18,11 @@ export interface SidebarProps {
   onPositionsChange: (positions: Position[]) => void;
   gameModes?: GameMode[];
   onGameModesChange?: (gameModes: GameMode[]) => void;
+  voiceChat?: VoiceChatFilter;
+  onVoiceChatChange?: (voiceChat: VoiceChatFilter) => void;
+  /** Language code to filter by (e.g. "PL"); "" means any language. */
+  language?: string;
+  onLanguageChange?: (language: string) => void;
 }
 
 /** Adds the item if missing, removes it if present. */
@@ -33,10 +39,17 @@ export function Sidebar({
   onPositionsChange,
   gameModes = [],
   onGameModesChange = () => {},
+  voiceChat = "any",
+  onVoiceChatChange = () => {},
+  language = "",
+  onLanguageChange = () => {},
 }: SidebarProps) {
   const { t } = useTranslation();
   const [searchType, setSearchType] = useState<SearchType>("player");
-  const [voiceChat, setVoiceChat] = useState(true);
+  // Clicking the active option again turns the filter off.
+  const pickVoiceChat = (value: VoiceChatFilter) =>
+    onVoiceChatChange(voiceChat === value ? "any" : value);
+
 
   return (
     <aside className={cx(styles.sidebar, collapsed && styles.collapsed)}>
@@ -117,11 +130,15 @@ export function Sidebar({
           </div>
           <div className={styles.filterGroup}>
             <label htmlFor="language-filter">{t("sidebar.language")}</label>
-            <select id="language-filter">
-              <option>{t("sidebar.anyLanguage")}</option>
-              <option>{t("sidebar.polish")}</option>
-              <option>{t("sidebar.english")}</option>
-              <option>{t("sidebar.german")}</option>
+            <select
+              id="language-filter"
+              value={language}
+              onChange={(event) => onLanguageChange(event.target.value)}
+            >
+              <option value="">{t("sidebar.anyLanguage")}</option>
+              <option value="PL">{t("sidebar.polish")}</option>
+              <option value="EN">{t("sidebar.english")}</option>
+              <option value="DE">{t("sidebar.german")}</option>
             </select>
           </div>
           <div className={cx(styles.filterGroup, styles.voiceFilter)}>
@@ -129,17 +146,17 @@ export function Sidebar({
             <div>
               <button
                 type="button"
-                className={cx(voiceChat && styles.active)}
-                aria-pressed={voiceChat}
-                onClick={() => setVoiceChat(true)}
+                className={cx(voiceChat === "yes" && styles.active)}
+                aria-pressed={voiceChat === "yes"}
+                onClick={() => pickVoiceChat("yes")}
               >
                 {t("sidebar.yes")}
               </button>
               <button
                 type="button"
-                className={cx(!voiceChat && styles.active)}
-                aria-pressed={!voiceChat}
-                onClick={() => setVoiceChat(false)}
+                className={cx(voiceChat === "no" && styles.active)}
+                aria-pressed={voiceChat === "no"}
+                onClick={() => pickVoiceChat("no")}
               >
                 {t("sidebar.no")}
               </button>
@@ -151,6 +168,8 @@ export function Sidebar({
             onClick={() => {
               onPositionsChange([]);
               onGameModesChange([]);
+              onVoiceChatChange("any");
+              onLanguageChange("");
             }}
           >
             {t("sidebar.clearFilters")}

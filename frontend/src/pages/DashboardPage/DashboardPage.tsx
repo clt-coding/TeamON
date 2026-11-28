@@ -4,6 +4,7 @@ import { ListingDetailModal } from "../../components/player/ListingDetailModal";
 import { PlayerCard } from "../../components/player/PlayerCard";
 import { Icon } from "../../components/ui/Icon";
 import { players } from "../../data/players.mock";
+import type { VoiceChatFilter } from "../../data/voiceChat";
 import { useTranslation } from "../../i18n";
 import type { GameMode, Player, Position } from "../../types";
 import { EmptyState } from "./components/EmptyState";
@@ -16,10 +17,19 @@ export function DashboardPage() {
   const [collapsed, setCollapsed] = useState(false);
   const [positions, setPositions] = useState<Position[]>([]);
   const [gameModes, setGameModes] = useState<GameMode[]>([]);
+  const [voiceChat, setVoiceChat] = useState<VoiceChatFilter>("any");
+  const [language, setLanguage] = useState("");
   const [search, setSearch] = useState("");
   const [selected, setSelected] = useState<Player | null>(null);
 
-  const filteredPlayers = useFilteredPlayers(players, positions, search, gameModes);
+  const filteredPlayers = useFilteredPlayers(
+    players,
+    positions,
+    search,
+    gameModes,
+    voiceChat,
+    language,
+  );
 
   return (
     <div className={styles.layout}>
@@ -30,6 +40,10 @@ export function DashboardPage() {
         onPositionsChange={setPositions}
         gameModes={gameModes}
         onGameModesChange={setGameModes}
+        voiceChat={voiceChat}
+        onVoiceChatChange={setVoiceChat}
+        language={language}
+        onLanguageChange={setLanguage}
       />
       <main className={styles.listings}>
         <ListingsHeader search={search} onSearchChange={setSearch} />
