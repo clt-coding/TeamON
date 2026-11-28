@@ -26,6 +26,11 @@
   font-size: 12px;
   font-weight: 700;
 }
+.role-mark img {
+  width: 62%;
+  height: 62%;
+  object-fit: contain;
+}
 .live-dot {
   display: inline-block;
   width: 7px;

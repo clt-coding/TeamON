@@ -1,3 +1,4 @@
+import { displayRoles } from "../../../../data/positions";
 import { PlayerCard } from "../../../../components/player/PlayerCard";
 import { Icon } from "../../../../components/ui/Icon";
 import { useTranslation } from "../../../../i18n";
@@ -26,7 +27,7 @@ export function OpenListings({ listings, onOpen }: OpenListingsProps) {
           <div className={styles.copy}>
             <span>
               {t("openListings.listing", {
-                position: listing.positions.join(" / ").toUpperCase(),
+                position: displayRoles(listing.positions).join(" / ").toUpperCase(),
               })}
             </span>
             <h3>{listing.title}</h3>

@@ -107,23 +107,18 @@
   font-size: 10px;
   cursor: pointer;
 }
-.positionList button span {
-  display: grid;
-  place-items: center;
-  width: 20px;
-  height: 20px;
-  border-radius: 50%;
-  background: #24232b;
-  font-size: 8px;
+.positionList button .roleIcon {
+  width: 22px;
+  height: 22px;
 }
 .positionList button.selected {
   color: #dfd7f4;
   border-color: #6c46b7;
   background: #201735;
 }
-.positionList button.selected span {
-  background: var(--purple);
-  color: white;
+.positionList button.selected .roleIcon {
+  border-color: var(--purple-light);
+  box-shadow: 0 0 0 1px var(--purple-light);
 }
 .filterGroup select {
   width: 100%;

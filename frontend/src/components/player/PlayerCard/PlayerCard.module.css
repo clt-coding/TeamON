@@ -3,7 +3,7 @@
   flex-direction: column;
   gap: 12px;
   min-width: 0;
-  container-type: inline-size;
+  container: card / inline-size;
   padding: 14px;
   text-align: left;
   color: var(--white);
@@ -11,19 +11,30 @@
   background: var(--surface);
   border-radius: 6px;
   cursor: pointer;
-  transition:
-    border-color 0.2s,
-    transform 0.2s;
+  transition: border-color 0.2s;
 }
+/* Hover/focus only highlights the border, no movement. */
 .card:hover,
 .card:focus-visible {
   border-color: var(--purple);
 }
-.card:hover {
-  transform: translateY(-3px);
-}
 
-/* Header: avatar | name + tags | rank emblem */
+/* Top: name, roles and title on the left; the rank emblem fills the right side. */
+.top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.info {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  /* Lets the role list react to the space left next to the emblem. */
+  container: info / inline-size;
+}
 .header {
   display: flex;
   align-items: center;
@@ -78,12 +89,6 @@
   color: var(--muted);
   font-size: 12px;
 }
-.tags {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 12px;
-}
 .positions {
   display: flex;
   flex-wrap: wrap;
@@ -107,48 +112,32 @@
 .position.main {
   color: var(--purple-light);
 }
-.roleMark {
+/* .position raises specificity above the global .role-mark size. */
+.position .roleMark {
   width: 22px;
   height: 22px;
-  font-size: 10px;
-}
-.status {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  color: var(--muted);
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.1em;
-}
-.status::before {
-  content: "";
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: currentColor;
-}
-.status.online::before {
-  background: #6bec9e;
 }
 
-/* Rank emblem, a little bigger than the avatar, with its name under it */
+/* Rank emblem with its name under it; shrinks on narrower cards (see container queries). */
 .rank {
   display: flex;
   flex: 0 0 auto;
   flex-direction: column;
   align-items: center;
   gap: 2px;
-  width: 92px;
+  width: 116px;
+  /* Sit near the top-right corner, pulled up into the card padding. */
+  align-self: flex-start;
+  margin: -12px 2px 0 0;
 }
 .rank img {
-  width: 84px;
-  height: 84px;
+  width: 112px;
+  height: 112px;
   object-fit: contain;
 }
 .rank span {
   color: var(--white);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   line-height: 1.2;
   text-align: center;
@@ -197,24 +186,53 @@
   gap: 5px;
 }
 
+/* Medium cards: a slightly smaller emblem leaves room for the name and title. */
+@container card (max-width: 290px) {
+  .rank {
+    width: 92px;
+  }
+  .rank img {
+    width: 88px;
+    height: 88px;
+  }
+}
+
 /* Narrow cards (3 columns in a small window): smaller avatar and emblem. */
-@container (max-width: 240px) {
+@container card (max-width: 240px) {
   .avatar {
     flex-basis: 44px;
     width: 44px;
     height: 44px;
   }
+  .top {
+    gap: 8px;
+  }
   .rank {
-    width: 70px;
+    width: 68px;
+    margin: -10px -6px 0 0;
   }
   .rank img {
     width: 64px;
     height: 64px;
   }
+  .rank span {
+    font-size: 11px;
+  }
   .name h3 {
     font-size: 14px;
   }
-  /* Extra roles collapse to their letter badge; the name stays for screen readers. */
+  .position .roleMark {
+    width: 20px;
+    height: 20px;
+  }
+  .position {
+    gap: 4px;
+  }
+}
+
+/* Not enough room for every role name: extra roles show only their icon.
+   The name stays available for screen readers and on hover (title). */
+@container info (max-width: 210px) {
   .position:not(.main) .roleName {
     position: absolute;
     width: 1px;
@@ -224,6 +242,6 @@
     white-space: nowrap;
   }
   .positions {
-    gap: 6px;
+    gap: 4px;
   }
 }

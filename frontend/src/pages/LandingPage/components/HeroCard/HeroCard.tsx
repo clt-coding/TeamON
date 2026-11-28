@@ -1,4 +1,5 @@
-import { positionMarks } from "../../../../data/positions";
+import { displayRoles } from "../../../../data/positions";
+import { RoleIcon } from "../../../../components/ui/RoleIcon";
 import { useTranslation } from "../../../../i18n";
 import type { Player } from "../../../../types";
 import styles from "./HeroCard.module.css";
@@ -23,7 +24,7 @@ export function HeroCard({ player }: { player: Player }) {
             {player.languages.join(" / ")}
           </p>
         </div>
-        <span className="role-mark">{positionMarks[player.positions[0]]}</span>
+        <RoleIcon role={displayRoles(player.positions)[0]} />
       </div>
     </div>
   );

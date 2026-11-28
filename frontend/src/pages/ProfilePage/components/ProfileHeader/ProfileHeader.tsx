@@ -1,3 +1,4 @@
+import { displayRoles } from "../../../../data/positions";
 import { Button } from "../../../../components/ui/Button";
 import { Icon } from "../../../../components/ui/Icon";
 import { useTranslation } from "../../../../i18n";
@@ -27,7 +28,7 @@ export function ProfileHeader({ player, isOwnProfile }: ProfileHeaderProps) {
           <i />
           {player.languages.join(" / ")}
           <i />
-          {player.positions.join(" / ")} · {player.rank}
+          {displayRoles(player.positions).join(" / ")} · {player.rank}
         </p>
       </div>
       {isOwnProfile ? (

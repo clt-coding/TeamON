@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Icon } from "../../ui/Icon";
-import { POSITIONS, positionMarks } from "../../../data/positions";
+import { RoleIcon } from "../../ui/RoleIcon";
+import { POSITIONS } from "../../../data/positions";
 import { useTranslation } from "../../../i18n";
 import type { Position } from "../../../types";
 import { cx } from "../../../utils/cx";
@@ -15,6 +16,13 @@ export interface SidebarProps {
   onPositionsChange: (positions: Position[]) => void;
 }
 
+/** Adds the item if missing, removes it if present. */
+function toggle<T>(list: T[], item: T): T[] {
+  return list.includes(item) ? list.filter((value) => value !== item) : [...list, item];
+}
+
+const count = (n: number) => (n ? String(n).padStart(2, "0") : "");
+
 export function Sidebar({
   collapsed,
   onCollapsedChange,
@@ -24,14 +32,6 @@ export function Sidebar({
   const { t } = useTranslation();
   const [searchType, setSearchType] = useState<SearchType>("player");
   const [voiceChat, setVoiceChat] = useState(true);
-
-  const togglePosition = (position: Position) => {
-    onPositionsChange(
-      positions.includes(position)
-        ? positions.filter((item) => item !== position)
-        : [...positions, position],
-    );
-  };
 
   return (
     <aside className={cx(styles.sidebar, collapsed && styles.collapsed)}>
@@ -75,19 +75,18 @@ export function Sidebar({
           </div>
           <div className={styles.filterGroup}>
             <label>
-              {t("sidebar.position")}{" "}
-              <span>{positions.length ? `0${positions.length}` : ""}</span>
+              {t("sidebar.role")} <span>{count(positions.length)}</span>
             </label>
             <div className={styles.positionList}>
               {POSITIONS.map((position) => (
                 <button
                   type="button"
                   key={position}
-                  onClick={() => togglePosition(position)}
+                  onClick={() => onPositionsChange(toggle(positions, position))}
                   aria-pressed={positions.includes(position)}
                   className={cx(positions.includes(position) && styles.selected)}
                 >
-                  <span>{positionMarks[position]}</span>
+                  <RoleIcon role={position} className={styles.roleIcon} />
                   {position}
                 </button>
               ))}

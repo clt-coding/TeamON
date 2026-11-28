@@ -136,7 +136,7 @@ export const players: Player[] = [
     country: "Francja",
     flag: "FR",
     languages: ["EN", "FR"],
-    positions: ["Support"],
+    positions: ["Top", "Jungle", "Mid", "Bot", "Support"],
     rank: "Master",
     title: "Competitive team LF jungler",
     description:

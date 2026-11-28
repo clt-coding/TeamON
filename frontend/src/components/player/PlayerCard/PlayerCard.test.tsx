@@ -14,8 +14,9 @@ describe("PlayerCard", () => {
     expect(screen.getByText(player.title)).toBeInTheDocument();
     expect(screen.getByText(player.languages.join(" / "))).toBeInTheDocument();
     expect(screen.getByTitle(player.country)).toHaveTextContent(player.flag);
-    expect(screen.getByTitle("Support")).toHaveTextContent("SSupport");
-    expect(screen.getByText("ONLINE")).toBeInTheDocument();
+    expect(screen.getByTitle("Support")).toHaveTextContent("Support");
+    expect(screen.getByRole("img", { name: "Online" })).toBeInTheDocument();
+    expect(screen.queryByText(/online/i)).not.toBeInTheDocument();
     expect(screen.getByText(player.voiceChat)).toBeInTheDocument();
     expect(screen.getByText(`${player.yearsPlaying} lat`)).toBeInTheDocument();
   });
@@ -39,7 +40,22 @@ describe("PlayerCard", () => {
       "listitem",
     );
     expect(roles.map((li) => li.title)).toEqual(["Top", "Mid", "Jungle"]);
-    expect(roles.map((li) => li.textContent)).toEqual(["TTop", "MMid", "JJungle"]);
+    expect(roles.map((li) => li.textContent)).toEqual(["Top", "Mid", "Jungle"]);
+    expect(roles[0].querySelector("img")).toHaveAttribute("src", "/roles/top.png");
+  });
+
+  it("shows a single Fill role for players who picked every role", () => {
+    renderWithProviders(
+      <PlayerCard
+        player={{ ...player, positions: ["Top", "Jungle", "Mid", "Bot", "Support"] }}
+        onOpen={() => {}}
+      />,
+    );
+    const roles = within(screen.getByRole("list", { name: "Role" })).getAllByRole(
+      "listitem",
+    );
+    expect(roles.map((li) => li.textContent)).toEqual(["Fill"]);
+    expect(roles[0].querySelector("img")).toHaveAttribute("src", "/roles/fill.png");
   });
 
   it("shows at most three favourite champions", () => {
@@ -53,10 +69,10 @@ describe("PlayerCard", () => {
     );
   });
 
-  it("shows OFFLINE for offline players", () => {
+  it("labels the status dot Offline for offline players", () => {
     const offline = players.find((p) => !p.online)!;
     renderWithProviders(<PlayerCard player={offline} onOpen={() => {}} />);
-    expect(screen.getByText("OFFLINE")).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "Offline" })).toBeInTheDocument();
   });
 
   it("uses English text when EN is selected", () => {
