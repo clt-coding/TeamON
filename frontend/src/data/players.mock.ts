@@ -12,6 +12,7 @@ export const players: Player[] = [
     flag: "PL",
     languages: ["PL", "EN"],
     positions: ["Support"],
+    gameModes: ["Solo/Duo", "ARAM"],
     rank: "Diamond IV",
     title: "Szukam osoby do grania wieczorkami :)",
     description:
@@ -33,6 +34,7 @@ export const players: Player[] = [
     flag: "PL",
     languages: ["PL", "EN"],
     positions: ["Jungle"],
+    gameModes: ["Solo/Duo", "Flex"],
     rank: "Emerald II",
     title: "Duo do rankeda, bez presji",
     description:
@@ -54,6 +56,7 @@ export const players: Player[] = [
     flag: "DE",
     languages: ["EN", "DE"],
     positions: ["Mid", "Support"],
+    gameModes: ["Draft", "ARAM", "Arena"],
     rank: "Gold I",
     title: "Mid szuka spokojnej ekipy",
     description:
@@ -75,6 +78,7 @@ export const players: Player[] = [
     flag: "PL",
     languages: ["PL"],
     positions: ["Bot"],
+    gameModes: ["Solo/Duo", "Classic"],
     rank: "Platinum III",
     title: "ADC szuka supporta na dłużej",
     description:
@@ -96,6 +100,7 @@ export const players: Player[] = [
     flag: "CZ",
     languages: ["EN", "CZ"],
     positions: ["Top", "Mid", "Jungle"],
+    gameModes: ["Flex", "5v5 ranked"],
     rank: "Diamond II",
     title: "Team na weekendowe turnieje",
     description:
@@ -117,6 +122,7 @@ export const players: Player[] = [
     flag: "PL",
     languages: ["PL", "EN"],
     positions: ["Mid"],
+    gameModes: ["Solo/Duo", "Draft"],
     rank: "Emerald I",
     title: "Szukam duetu do climbu",
     description: "Midlanerka szuka junglera do climbu na Diamenta.",
@@ -137,6 +143,7 @@ export const players: Player[] = [
     flag: "FR",
     languages: ["EN", "FR"],
     positions: ["Top", "Jungle", "Mid", "Bot", "Support"],
+    gameModes: ["Flex", "5v5 ranked", "Classic"],
     rank: "Master",
     title: "Competitive team LF jungler",
     description:
@@ -158,6 +165,7 @@ export const players: Player[] = [
     flag: "DK",
     languages: ["EN", "DK"],
     positions: ["Bot"],
+    gameModes: ["ARAM", "Arena"],
     rank: "Gold II",
     title: "Chillowe normale i flexy",
     description: "Looking for people to play chill normals and flex.",
@@ -178,6 +186,7 @@ export const players: Player[] = [
     flag: "PL",
     languages: ["PL", "EN"],
     positions: ["Top", "Jungle"],
+    gameModes: ["Solo/Duo", "Flex", "Draft"],
     rank: "Platinum I",
     title: "Toplaner do pełnego składu",
     description: "Toplaner szuka drużyny do pełnego składu na turnieje.",

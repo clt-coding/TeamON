@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { Icon } from "../../ui/Icon";
 import { RoleIcon } from "../../ui/RoleIcon";
+import { GAME_MODES } from "../../../data/gameModes";
 import { POSITIONS } from "../../../data/positions";
 import { useTranslation } from "../../../i18n";
-import type { Position } from "../../../types";
+import type { GameMode, Position } from "../../../types";
 import { cx } from "../../../utils/cx";
 import styles from "./Sidebar.module.css";
 
@@ -14,6 +15,8 @@ export interface SidebarProps {
   onCollapsedChange: (collapsed: boolean) => void;
   positions: Position[];
   onPositionsChange: (positions: Position[]) => void;
+  gameModes?: GameMode[];
+  onGameModesChange?: (gameModes: GameMode[]) => void;
 }
 
 /** Adds the item if missing, removes it if present. */
@@ -28,6 +31,8 @@ export function Sidebar({
   onCollapsedChange,
   positions,
   onPositionsChange,
+  gameModes = [],
+  onGameModesChange = () => {},
 }: SidebarProps) {
   const { t } = useTranslation();
   const [searchType, setSearchType] = useState<SearchType>("player");
@@ -72,6 +77,24 @@ export function Sidebar({
             >
               {t("sidebar.searchTournament")}
             </button>
+          </div>
+          <div className={styles.filterGroup}>
+            <label>
+              {t("sidebar.gameMode")} <span>{count(gameModes.length)}</span>
+            </label>
+            <div className={cx(styles.positionList, styles.modeList)}>
+              {GAME_MODES.map((mode) => (
+                <button
+                  type="button"
+                  key={mode}
+                  onClick={() => onGameModesChange(toggle(gameModes, mode))}
+                  aria-pressed={gameModes.includes(mode)}
+                  className={cx(gameModes.includes(mode) && styles.selected)}
+                >
+                  {mode}
+                </button>
+              ))}
+            </div>
           </div>
           <div className={styles.filterGroup}>
             <label>
@@ -125,7 +148,10 @@ export function Sidebar({
           <button
             type="button"
             className={styles.clearFilters}
-            onClick={() => onPositionsChange([])}
+            onClick={() => {
+              onPositionsChange([]);
+              onGameModesChange([]);
+            }}
           >
             {t("sidebar.clearFilters")}
           </button>

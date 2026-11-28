@@ -32,6 +32,20 @@ describe("filterPlayers", () => {
     expect(result).toEqual(expect.arrayContaining(["Vexon", "Rewen", "Pixel"]));
   });
 
+  it("filters by any of the selected game modes", () => {
+    const result = filterPlayers(players, [], "", ["ARAM", "Arena"]);
+    expect(result.length).toBeGreaterThan(0);
+    expect(
+      result.every((p) => p.gameModes.some((m) => ["ARAM", "Arena"].includes(m))),
+    ).toBe(true);
+  });
+
+  it("combines game mode and role", () => {
+    expect(
+      filterPlayers(players, ["Jungle"], "", ["Flex"]).map((p) => p.username).sort(),
+    ).toEqual(["Noir", "Pixel", "Rewen", "Vexon"]);
+  });
+
   it("combines position and search", () => {
     expect(filterPlayers(players, ["Jungle"], "nyx")).toEqual([]);
   });

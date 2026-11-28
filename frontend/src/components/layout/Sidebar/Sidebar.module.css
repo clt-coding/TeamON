@@ -111,6 +111,11 @@
   width: 22px;
   height: 22px;
 }
+/* Game modes are text-only chips, centred. */
+.modeList button {
+  justify-content: center;
+  padding: 9px 6px;
+}
 .positionList button.selected {
   color: #dfd7f4;
   border-color: #6c46b7;

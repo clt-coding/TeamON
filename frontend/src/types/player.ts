@@ -1,5 +1,14 @@
 export type Position = "Top" | "Jungle" | "Mid" | "Bot" | "Support";
 
+export type GameMode =
+  | "Solo/Duo"
+  | "Flex"
+  | "5v5 ranked"
+  | "Draft"
+  | "ARAM"
+  | "Arena"
+  | "Classic";
+
 export type Language = "PL" | "EN";
 
 export type Game = {
@@ -17,6 +26,8 @@ export type Player = {
   languages: string[];
   /** Roles the player plays; the first one is their main role. */
   positions: Position[];
+  /** Game modes the player wants to play. */
+  gameModes: GameMode[];
   rank: string;
   /** Short listing headline, e.g. "Szukam osoby do grania wieczorkami :)" */
   title: string;

@@ -26,6 +26,12 @@ describe("DashboardPage", () => {
     expect(cardHeadings().sort()).toEqual(["Noir", "Pixel", "Rewen", "Vexon"]);
   });
 
+  it("filters by game mode", async () => {
+    renderWithProviders(<DashboardPage />);
+    await userEvent.click(screen.getByRole("button", { name: "Arena", pressed: false }));
+    expect(cardHeadings().sort()).toEqual(["Kairos", "Soren"]);
+  });
+
   it("filters by search text", async () => {
     renderWithProviders(<DashboardPage />);
     await userEvent.type(screen.getByPlaceholderText("Szukaj gracza..."), "pix");
