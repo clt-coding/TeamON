@@ -24,6 +24,8 @@
   "sidebar.clearFilters": "Wyczyść filtry",
   "dashboard.availablePlayers": "{count} DOSTĘPNYCH GRACZY",
   "dashboard.newest": "NAJNOWSZE",
+  "dashboard.oldest": "NAJSTARSZE",
+  "dashboard.sortLabel": "Sortowanie: {order}",
   "listings.kicker": "01 / GRACZE",
   "listings.titleBefore": "Znajdź swój",
   "listings.titleAccent": "team.",

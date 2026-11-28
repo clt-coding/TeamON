@@ -28,6 +28,8 @@ export type Player = {
   positions: Position[];
   /** Game modes the player wants to play. */
   gameModes: GameMode[];
+  /** When the listing was posted (ISO date), used for newest/oldest sorting. */
+  postedAt: string;
   rank: string;
   /** Short listing headline, e.g. "Szukam osoby do grania wieczorkami :)" */
   title: string;

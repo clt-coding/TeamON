@@ -6,6 +6,7 @@ const img = (id: string) =>
 export const players: Player[] = [
   {
     id: 1,
+    postedAt: "2026-11-27",
     username: "Nyxie",
     age: 22,
     country: "Polska",
@@ -28,6 +29,7 @@ export const players: Player[] = [
   },
   {
     id: 2,
+    postedAt: "2026-11-25",
     username: "Vexon",
     age: 24,
     country: "Polska",
@@ -50,6 +52,7 @@ export const players: Player[] = [
   },
   {
     id: 3,
+    postedAt: "2026-11-24",
     username: "Kairos",
     age: 21,
     country: "Niemcy",
@@ -72,6 +75,7 @@ export const players: Player[] = [
   },
   {
     id: 4,
+    postedAt: "2026-11-21",
     username: "Mori",
     age: 20,
     country: "Polska",
@@ -94,6 +98,7 @@ export const players: Player[] = [
   },
   {
     id: 5,
+    postedAt: "2026-11-19",
     username: "Rewen",
     age: 26,
     country: "Czechy",
@@ -116,6 +121,7 @@ export const players: Player[] = [
   },
   {
     id: 6,
+    postedAt: "2026-11-16",
     username: "Astra",
     age: 23,
     country: "Polska",
@@ -137,6 +143,7 @@ export const players: Player[] = [
   },
   {
     id: 7,
+    postedAt: "2026-11-12",
     username: "Noir",
     age: 25,
     country: "Francja",
@@ -159,6 +166,7 @@ export const players: Player[] = [
   },
   {
     id: 8,
+    postedAt: "2026-11-09",
     username: "Soren",
     age: 19,
     country: "Dania",
@@ -180,6 +188,7 @@ export const players: Player[] = [
   },
   {
     id: 9,
+    postedAt: "2026-11-03",
     username: "Pixel",
     age: 22,
     country: "Polska",

@@ -49,6 +49,15 @@ describe("DashboardPage", () => {
     expect(cardHeadings()).toHaveLength(players.length);
   });
 
+  it("switches between newest and oldest first", async () => {
+    renderWithProviders(<DashboardPage />);
+    expect(cardHeadings()[0]).toBe("Nyxie");
+    await userEvent.click(screen.getByRole("button", { name: "Sortowanie: NAJNOWSZE" }));
+    expect(screen.getByRole("button", { name: "Sortowanie: NAJSTARSZE" })).toBeInTheDocument();
+    expect(cardHeadings()[0]).toBe("Pixel");
+    expect(cardHeadings().at(-1)).toBe("Nyxie");
+  });
+
   it("filters by search text", async () => {
     renderWithProviders(<DashboardPage />);
     await userEvent.type(screen.getByPlaceholderText("Szukaj gracza..."), "pix");

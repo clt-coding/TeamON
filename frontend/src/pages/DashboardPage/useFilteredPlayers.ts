@@ -35,3 +35,13 @@ export function useFilteredPlayers(
     [players, positions, search, gameModes, voiceChat, language],
   );
 }
+
+export type SortOrder = "newest" | "oldest";
+
+/** Returns a new list sorted by listing date; the input is not changed. */
+export function sortPlayers(players: Player[], order: SortOrder) {
+  const direction = order === "newest" ? -1 : 1;
+  return [...players].sort(
+    (a, b) => direction * (Date.parse(a.postedAt) - Date.parse(b.postedAt)),
+  );
+}

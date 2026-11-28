@@ -31,6 +31,11 @@
 }
 .resultsLine button svg {
   transform: rotate(90deg);
+  transition: transform 0.2s;
+}
+/* Oldest first: the arrow points up. */
+.resultsLine button.ascending svg {
+  transform: rotate(-90deg);
 }
 .cardsGrid {
   display: grid;
