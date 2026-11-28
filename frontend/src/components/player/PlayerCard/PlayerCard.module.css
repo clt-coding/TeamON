@@ -97,20 +97,14 @@
   padding: 0;
   list-style: none;
 }
-/* Extra roles are muted; the main (first) role is highlighted. */
+/* Every role uses the same bright purple; .main only marks which role keeps its name on narrow cards. */
 .position {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  color: var(--muted);
+  color: var(--purple-light);
   font-size: 12px;
   font-weight: 600;
-}
-.position:not(.main) .roleMark {
-  opacity: 0.6;
-}
-.position.main {
-  color: var(--purple-light);
 }
 /* .position raises specificity above the global .role-mark size. */
 .position .roleMark {

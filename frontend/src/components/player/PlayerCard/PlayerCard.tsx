@@ -46,6 +46,8 @@ export function PlayerCard({ player, onOpen, className }: PlayerCardProps) {
             </div>
           </div>
 
+          <p className={styles.title}>{player.title}</p>
+
           <ul className={styles.positions} aria-label={t("card.roles")}>
             {displayRoles(player.positions).map((role, index) => (
               <li
@@ -58,8 +60,6 @@ export function PlayerCard({ player, onOpen, className }: PlayerCardProps) {
               </li>
             ))}
           </ul>
-
-          <p className={styles.title}>{player.title}</p>
         </div>
         <div className={styles.rank}>
           <img src={rankEmblem(player.rank)} alt="" />
