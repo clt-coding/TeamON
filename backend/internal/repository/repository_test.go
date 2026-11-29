@@ -218,13 +218,13 @@ func TestOTPCreateCountAndReserve(t *testing.T) {
 	before := time.Now().Add(-time.Minute)
 
 	for _, hash := range []string{"hash-1", "hash-2"} {
-		err := otps.Create(ctx, domain.NewOTP{Email: email, Purpose: domain.OTPPurposeAuth, CodeHash: hash, IPAddress: ip, ExpiresAt: time.Now().Add(10 * time.Minute)})
-		if err != nil {
-			t.Fatalf("Create() error = %v", err)
+		id, err := otps.Create(ctx, domain.NewOTP{Email: email, Purpose: domain.OTPPurposeAuth, CodeHash: hash, IPAddress: ip, ExpiresAt: time.Now().Add(10 * time.Minute)})
+		if err != nil || id == "" {
+			t.Fatalf("Create() = %q, %v", id, err)
 		}
 	}
 	// A code without an IP is stored too.
-	if err := otps.Create(ctx, domain.NewOTP{Email: uniqueEmail(), Purpose: domain.OTPPurposeAuth, CodeHash: "x", ExpiresAt: time.Now().Add(time.Minute)}); err != nil {
+	if _, err := otps.Create(ctx, domain.NewOTP{Email: uniqueEmail(), Purpose: domain.OTPPurposeAuth, CodeHash: "x", ExpiresAt: time.Now().Add(time.Minute)}); err != nil {
 		t.Fatalf("Create() without IP error = %v", err)
 	}
 
@@ -261,7 +261,7 @@ func TestOTPMarkUsed(t *testing.T) {
 	otps := NewOTPRepository(testDB(t))
 	ctx := context.Background()
 	email := uniqueEmail()
-	_ = otps.Create(ctx, domain.NewOTP{Email: email, Purpose: domain.OTPPurposeAuth, CodeHash: "h", ExpiresAt: time.Now().Add(time.Minute)})
+	_, _ = otps.Create(ctx, domain.NewOTP{Email: email, Purpose: domain.OTPPurposeAuth, CodeHash: "h", ExpiresAt: time.Now().Add(time.Minute)})
 
 	otp, err := otps.ReserveAttempt(ctx, email, domain.OTPPurposeAuth, 5)
 	if err != nil {
@@ -285,11 +285,32 @@ func TestOTPExpired(t *testing.T) {
 	otps := NewOTPRepository(testDB(t))
 	ctx := context.Background()
 	email := uniqueEmail()
-	_ = otps.Create(ctx, domain.NewOTP{Email: email, Purpose: domain.OTPPurposeAuth, CodeHash: "h", ExpiresAt: time.Now().Add(50 * time.Millisecond)})
+	_, _ = otps.Create(ctx, domain.NewOTP{Email: email, Purpose: domain.OTPPurposeAuth, CodeHash: "h", ExpiresAt: time.Now().Add(50 * time.Millisecond)})
 	time.Sleep(100 * time.Millisecond)
 
 	if _, err := otps.ReserveAttempt(ctx, email, domain.OTPPurposeAuth, 5); !errors.Is(err, domain.ErrNotFound) {
 		t.Errorf("expired code: error = %v, want ErrNotFound", err)
+	}
+}
+
+func TestOTPDeleteFreesTheCooldown(t *testing.T) {
+	otps := NewOTPRepository(testDB(t))
+	ctx := context.Background()
+	email := uniqueEmail()
+	before := time.Now().Add(-time.Minute)
+
+	id, err := otps.Create(ctx, domain.NewOTP{Email: email, Purpose: domain.OTPPurposeAuth, CodeHash: "h", ExpiresAt: time.Now().Add(time.Minute)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := otps.Delete(ctx, id); err != nil {
+		t.Fatalf("Delete() error = %v", err)
+	}
+	if n, _ := otps.CountSince(ctx, email, domain.OTPPurposeAuth, before); n != 0 {
+		t.Errorf("CountSince() after delete = %d, want 0 (a deleted code must not count for rate limits)", n)
+	}
+	if _, err := otps.ReserveAttempt(ctx, email, domain.OTPPurposeAuth, 5); !errors.Is(err, domain.ErrNotFound) {
+		t.Errorf("reserve after delete: error = %v, want ErrNotFound", err)
 	}
 }
 
