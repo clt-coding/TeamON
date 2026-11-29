@@ -1,0 +1,29 @@
+# golangci-lint v2 config. Run locally from backend/:  golangci-lint run
+version: "2"
+
+linters:
+  # errcheck, govet, ineffassign, staticcheck, unused
+  default: standard
+  enable:
+    - bodyclose   # HTTP response bodies are closed
+    - errorlint   # errors compared with errors.Is / errors.As
+    - gosec       # security issues
+    - misspell
+    - nilerr      # returning nil when err != nil
+    - noctx       # HTTP requests / DB calls without a context
+    - unconvert   # unnecessary type conversions
+  exclusions:
+    presets:
+      - std-error-handling
+    rules:
+      - path: _test\.go
+        linters: [gosec, noctx]
+
+formatters:
+  enable:
+    - gofmt
+    - goimports
+  settings:
+    goimports:
+      local-prefixes:
+        - github.com/clt-coding/TeamON/backend

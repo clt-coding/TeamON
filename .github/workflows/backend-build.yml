@@ -1,0 +1,39 @@
+name: Backend build
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "backend/**"
+      - ".github/actions/setup-backend/**"
+      - ".github/workflows/backend-build.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "backend/**"
+      - ".github/actions/setup-backend/**"
+      - ".github/workflows/backend-build.yml"
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Vet & build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: ./.github/actions/setup-backend
+
+      - name: Vet
+        working-directory: backend
+        run: go vet ./...
+
+      - name: Build
+        working-directory: backend
+        run: go build -o bin/api ./cmd/api

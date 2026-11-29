@@ -3,13 +3,19 @@
 .env.*
 !.env.example
 
+# Keys and certificates
+*.pem
+*.key
+*.p12
+*.pfx
+
 # OS files
 .DS_Store
 Thumbs.db
 
-# Editors
-.vscode/*
-!.vscode/extensions.json
+# Editors (in any folder, e.g. frontend/.vscode, backend/.idea)
+**/.vscode/*
+!**/.vscode/extensions.json
 .idea
 
 # Claude Code
