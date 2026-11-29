@@ -63,7 +63,7 @@ Static reference data lives in `frontend/src/data/` and can stay on the frontend
 
 **Stack:** Go, standard library `net/http` (Go 1.22+ routing), PostgreSQL on **Supabase** via a `pgx` connection pool, migrations with the Supabase CLI, [Air](https://github.com/air-verse/air) for live reload. How to run it locally: [backend/README.md](../backend/README.md).
 
-**Current state:** server skeleton with config, logging, graceful shutdown and `GET /api/v1/health` (pings the database). The first migration (`backend/supabase/migrations/*_init_schema.sql`) creates the full schema: auth (`users`, `otp_codes`, `passkey_credentials`, `webauthn_ceremonies`, `sessions`) and the domain (`player_profiles`, `listings`, `applications`, `chat_messages`). No domain endpoints yet.
+**Current state:** server skeleton with config, logging, graceful shutdown and `GET /api/v1/health` (pings the database). The first migration (`backend/supabase/migrations/*_init_schema.sql`) creates the full schema: auth (`users`, `otp_codes`, `passkey_credentials`, `webauthn_ceremonies`, `sessions`) and the domain (`player_profiles`, `listings`, `applications`, `chat_messages`). Auth endpoints are done (email code sign-in/sign-up, registration form, password sign-in with lockout, refresh, logout, `/me`; see [backend/README.md](../backend/README.md#endpoints)); the second migration makes `users.username` optional until the registration form is submitted. No listing/profile endpoints yet.
 
 **Auth:** by **email one-time code**, **passkey** (WebAuthn) or an optional **password**. The password is never stored in plain text, only as an argon2id hash (bcrypt also accepted); OTP codes and session tokens are stored only as hashes. Password sign-in locks the account for a while after too many failed attempts (`users.failed_login_attempts`, `users.locked_until`), and "forgot password" uses an email code (`RESET_PASSWORD`).
 
@@ -107,10 +107,12 @@ backend/
 │   ├── http/
 │   │   ├── handler/         # parse request → call service → write JSON
 │   │   ├── middleware/      # logging, auth, CORS…
-│   │   └── routes/          # all routes in one place
+│   │   ├── routes/          # all routes in one place
+│   │   └── httpx/           # JSON responses, error format, signed-in user in the context
 │   └── pkg/
 │       ├── hasher/          # hashing passwords (argon2id), OTP codes and session tokens
-│       └── jwt/             # signing and verifying access tokens
+│       ├── jwt/             # signing and verifying access tokens
+│       └── mailer/          # sending email (Resend; only logged in development)
 ├── supabase/
 │   ├── config.toml          # Supabase CLI config (local stack)
 │   ├── migrations/          # SQL migrations, applied in filename order
@@ -147,7 +149,7 @@ backend/
 - Plural resource nouns: `GET /api/v1/listings`, `GET /api/v1/players/{username}`, `POST /api/v1/listings/{id}/applications`
 - JSON fields in `camelCase` so they match the frontend types
 - Filtering, search and sorting as query params, matching the frontend `Filters` type (`positions`, `gameModes`, `rankMin`, `rankMax`, `language`, `voiceChat`, `champions`, `sort=newest|oldest`)
-- Errors use proper HTTP status codes and a consistent body, e.g. `{ "error": "listing not found" }`
+- Errors use proper HTTP status codes and a consistent body, e.g. `{ "error": "listing not found", "code": "not_found" }`. `code` is stable and meant for the frontend; `error` is a readable message
 - Document the endpoints as they're added, either as an OpenAPI file in `backend/` or in `backend/README.md`
 
 ### CI for the backend
@@ -157,7 +159,7 @@ Same pattern as the frontend: each workflow runs only on changes to `backend/**`
 | Workflow            | What it runs                                                                                   |
 | ------------------- | ---------------------------------------------------------------------------------------------- |
 | `backend-lint.yml`  | `go mod tidy -diff`, golangci-lint (pinned version)                                            |
-| `backend-tests.yml` | `go test -race` with coverage in the job summary; applies all migrations to Postgres 17 and runs the database integration test |
+| `backend-tests.yml` | applies all migrations to Postgres 17, then `go test -race` (including the repository tests) with coverage in the job summary |
 | `backend-build.yml` | `go vet`, `go build ./cmd/api`                                                                 |
 | `backend-migrate.yml` | on push to `main` touching `backend/supabase/migrations/**`: checks the migrations on a clean Postgres, then `supabase db push` to the Supabase project (`production` environment; setup in [backend/README.md](../backend/README.md)) |
 

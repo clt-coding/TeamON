@@ -3,9 +3,10 @@ package handler
 
 import (
 	"context"
-	"encoding/json"
 	"net/http"
 	"time"
+
+	"github.com/clt-coding/TeamON/backend/internal/http/httpx"
 )
 
 // Pinger is anything that can check its connection, e.g. *pgxpool.Pool.
@@ -20,21 +21,15 @@ func Health(db Pinger) http.HandlerFunc {
 		defer cancel()
 
 		if err := db.Ping(ctx); err != nil {
-			writeJSON(w, http.StatusServiceUnavailable, map[string]string{
+			httpx.WriteJSON(w, http.StatusServiceUnavailable, map[string]string{
 				"status":   "error",
 				"database": "unreachable",
 			})
 			return
 		}
-		writeJSON(w, http.StatusOK, map[string]string{
+		httpx.WriteJSON(w, http.StatusOK, map[string]string{
 			"status":   "ok",
 			"database": "ok",
 		})
 	}
-}
-
-func writeJSON(w http.ResponseWriter, status int, v any) {
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(status)
-	_ = json.NewEncoder(w).Encode(v)
 }
