@@ -17,9 +17,6 @@ export function Topbar() {
         <button type="button" className={cx(styles.gameTab, styles.active)}>
           <Icon name="game" size={18} /> League of Legends
         </button>
-        <button type="button" className={cx(styles.gameTab, styles.soon)}>
-          {t("topbar.addGame")}
-        </button>
       </nav>
       <div className={styles.actions}>
         <LanguageToggle />
