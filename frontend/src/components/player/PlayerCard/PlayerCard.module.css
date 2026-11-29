@@ -99,6 +99,8 @@
 }
 /* Every role uses the same bright purple; .main only marks which role keeps its name on narrow cards. */
 .position {
+  /* Anchors the visually hidden role name, so it can't stretch a scroll area. */
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: 6px;
