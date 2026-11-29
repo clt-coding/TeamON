@@ -1,0 +1,35 @@
+# Based on github/gitignore Go.gitignore; repo-wide rules (env files, OS files,
+# editors, keys) live in the root .gitignore.
+
+# Binaries for programs and plugins
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+
+# `go build` output without -o (named after the package directory)
+/api
+/cmd/api/api
+# Air and `go build -o bin/...` output
+tmp/
+bin/
+# Delve debugger binaries
+__debug_bin*
+
+# Test binary, built with `go test -c`
+*.test
+
+# Code coverage profiles and other test artifacts
+*.out
+coverage.*
+!coverage.go
+*.coverprofile
+profile.cov
+
+# Go workspace file
+go.work
+go.work.sum
+
+# Logs (Air writes build-errors.log)
+*.log

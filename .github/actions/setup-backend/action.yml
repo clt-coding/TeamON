@@ -1,0 +1,15 @@
+name: Set up backend
+description: Install Go (version from backend/go.mod) and download the backend modules (with the Go cache)
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-go@v7
+      with:
+        go-version-file: backend/go.mod
+        cache-dependency-path: backend/go.sum
+
+    - name: Download modules
+      shell: bash
+      working-directory: backend
+      run: go mod download

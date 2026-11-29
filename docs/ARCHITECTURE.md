@@ -10,10 +10,11 @@ For the day-to-day workflow (stories, branches, PRs), see [CONTRIBUTING.md](CONT
 TeamON/
 ├── .github/
 │   ├── actions/setup-frontend/   # shared CI setup step (Node + npm ci)
-│   └── workflows/                # frontend-lint, frontend-tests, frontend-build
+│   ├── actions/setup-backend/    # shared CI setup step (Go + go mod download)
+│   └── workflows/                # frontend-* and backend-* lint, tests, build
 ├── docs/                         # project documentation
 ├── frontend/                     # React web app
-└── backend/                      # Go API (not created yet)
+└── backend/                      # Go API + Supabase migrations
 ```
 
 Each app lives in its own top-level folder with its own dependencies, tests and CI workflows. The frontend and backend don't share code; they talk only through the HTTP API.
@@ -58,9 +59,13 @@ The dashboard has a **tournament** search mode, but it always shows an empty lis
 
 Static reference data lives in `frontend/src/data/` and can stay on the frontend: ranks, positions, game modes, champions and voice-chat options.
 
-## Backend (planned)
+## Backend
 
-The backend will be written in **Go**. The framework, database and hosting haven't been chosen yet; the first backend story should decide them and update this document.
+**Stack:** Go, standard library `net/http` (Go 1.22+ routing), PostgreSQL on **Supabase** via a `pgx` connection pool, migrations with the Supabase CLI, [Air](https://github.com/air-verse/air) for live reload. How to run it locally: [backend/README.md](../backend/README.md).
+
+**Current state:** server skeleton with config, logging, graceful shutdown and `GET /api/v1/health` (pings the database). The first migration (`backend/supabase/migrations/*_init_schema.sql`) creates the full schema: auth (`users`, `otp_codes`, `passkey_credentials`, `webauthn_ceremonies`, `sessions`) and the domain (`player_profiles`, `listings`, `applications`, `chat_messages`). No domain endpoints yet.
+
+**Auth:** by **email one-time code**, **passkey** (WebAuthn) or an optional **password**. The password is never stored in plain text, only as an argon2id hash (bcrypt also accepted); OTP codes and session tokens are stored only as hashes. Password sign-in locks the account for a while after too many failed attempts (`users.failed_login_attempts`, `users.locked_until`), and "forgot password" uses an email code (`RESET_PASSWORD`).
 
 ### What the backend needs to provide
 
@@ -70,7 +75,7 @@ Taken from the current frontend and the features in the [README](../README.md):
 2. **Listings**: players post announcements ("looking for a duo", "need a support for a tournament"). The dashboard needs to list them with filters, search and sorting.
 3. **Applications**: a player applies to a listing, and the listing owner accepts or rejects them.
 4. **Private contact info**: a player's Discord tag stays hidden until the listing owner **accepts** their application. The backend must enforce this. Hiding it only in the UI isn't enough, because anyone can read the API response.
-5. **Auth**: users need to sign in so there's a real "me" instead of `currentUser`. The method (Discord OAuth fits the audience well) is still to be decided.
+5. **Auth**: users need to sign in so there's a real "me" instead of `currentUser`. Email one-time code, passkey or password (see above).
 6. **Tournament listings**: the second search mode on the dashboard.
 
 ### Data model notes
@@ -84,37 +89,53 @@ One player can have several open listings (the profile page already shows "open 
 
 Things not in the frontend model yet that the backend will need: Discord tag, application status, timestamps, and IDs that aren't plain incrementing numbers (if IDs are exposed publicly).
 
-### Suggested backend layout
+### Backend layout
 
-Follow standard Go project conventions:
+Code is split **by layer**. A request goes `http/handler` → `service` → `repository` → database:
 
 ```
 backend/
 ├── cmd/
 │   └── api/
-│       └── main.go        # entry point: config, wiring, start the HTTP server
+│       └── main.go          # entry point: config, DB pool, routes, start + graceful shutdown
 ├── internal/
-│   ├── http/              # handlers, routing, middleware, request/response types
-│   ├── player/            # one package per domain: model, service, storage
-│   ├── listing/
-│   ├── application/
-│   └── config/            # reading env variables
+│   ├── config/              # reading env variables (+ .env.local / .env)
+│   ├── database/            # pgx connection pool
+│   ├── domain/              # entities and domain errors (User, Listing, Application…), no DB or HTTP code
+│   ├── repository/          # SQL queries; one file per table group, e.g. listing_repository.go
+│   ├── service/             # business rules (who may see a Discord tag, accepting an application…)
+│   ├── http/
+│   │   ├── handler/         # parse request → call service → write JSON
+│   │   ├── middleware/      # logging, auth, CORS…
+│   │   └── routes/          # all routes in one place
+│   └── pkg/
+│       ├── hasher/          # hashing passwords (argon2id), OTP codes and session tokens
+│       └── jwt/             # signing and verifying access tokens
+├── supabase/
+│   ├── config.toml          # Supabase CLI config (local stack)
+│   ├── migrations/          # SQL migrations, applied in filename order
+│   └── seed.sql             # local dev data, loaded by `supabase db reset`
+├── .air.toml                # live reload
+├── .golangci.yml            # linter config
 ├── go.mod
-└── README.md              # how to run the backend locally
+└── README.md                # how to run the backend locally
 ```
 
 - `internal/` keeps packages private to the backend module.
-- Group code **by domain** (`player`, `listing`) rather than by layer (`models`, `controllers`).
+- Dependencies point inwards: `handler` → `service` → `repository` → `domain`. `domain` imports none of them; handlers never run SQL.
+- Layers talk through small interfaces defined where they're used (as `handler.Pinger` does today), so each layer can be tested with fakes.
 - Configuration comes from **environment variables**. Commit a `backend/.env.example` and never commit a real `.env`.
 
 ### Go conventions
 
 - **File names**: lowercase `snake_case`, e.g. `listing_service.go`
 - **Tests**: next to the code, `*_test.go`, e.g. `listing_service_test.go`
-- **Package names**: short, lowercase, single word, no underscores (`listing`, not `listing_service`)
+- **Package names**: short, lowercase, single word, no underscores (`service`, not `listing_service`)
 - **Formatting**: `gofmt` (or `goimports`) on every file, which is not optional in Go
+- **Linting**: [golangci-lint](https://golangci-lint.run) v2 with `backend/.golangci.yml` (also checks `gofmt` / `goimports`)
 - **Before pushing**, from `backend/`:
   ```bash
+  golangci-lint run
   go vet ./...
   go test ./...
   go build ./...
@@ -131,11 +152,14 @@ backend/
 
 ### CI for the backend
 
-Add workflows next to the frontend ones, using the same pattern:
+Same pattern as the frontend: each workflow runs only on changes to `backend/**` (plus its own file and `.github/actions/setup-backend/**`), and they share the `setup-backend` action.
 
-- `.github/workflows/backend-lint.yml`, `backend-tests.yml` and `backend-build.yml`
-- triggered only on changes to `backend/**` (the same `paths:` filter the frontend workflows use)
-- branch prefix `ci/` for the PR that adds them
+| Workflow            | What it runs                                                                                   |
+| ------------------- | ---------------------------------------------------------------------------------------------- |
+| `backend-lint.yml`  | `go mod tidy -diff`, golangci-lint (pinned version)                                            |
+| `backend-tests.yml` | `go test -race` with coverage in the job summary; applies all migrations to Postgres 17 and runs the database integration test |
+| `backend-build.yml` | `go vet`, `go build ./cmd/api`                                                                 |
+| `backend-migrate.yml` | on push to `main` touching `backend/supabase/migrations/**`: checks the migrations on a clean Postgres, then `supabase db push` to the Supabase project (`production` environment; setup in [backend/README.md](../backend/README.md)) |
 
 ### Connecting the frontend
 
@@ -150,10 +174,15 @@ Once the API exists:
 
 | Decision            | Notes                                                         |
 | ------------------- | ------------------------------------------------------------- |
-| Go HTTP framework   | standard library `net/http` router, chi, Gin, Echo…           |
-| Database            | e.g. PostgreSQL; plus how migrations are run                  |
-| Auth                | Discord OAuth is a natural fit for the audience               |
 | Hosting / deploy    | for both frontend and backend                                 |
-| Real-time "online"  | the `online` flag needs presence tracking or should be dropped |
+| Real-time "online"  | the `online` flag needs presence tracking or should be dropped (the schema has `sessions.last_used_at`, enough for "active recently") |
 
 When one of these is decided, update this document in the same PR.
+
+### Decided
+
+| Decision          | Choice                                                                   |
+| ----------------- | ------------------------------------------------------------------------ |
+| Go HTTP framework | standard library `net/http` (Go 1.22+ method/path patterns)              |
+| Database          | PostgreSQL on Supabase, `pgx` pool; migrations in `backend/supabase/migrations`, applied with `supabase db push` |
+| Auth              | email OTP + passkeys (WebAuthn) + optional password (argon2id)         |
