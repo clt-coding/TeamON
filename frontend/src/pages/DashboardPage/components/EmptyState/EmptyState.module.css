@@ -1,15 +1,12 @@
 .empty {
-  min-height: 300px;
+  min-height: 100%;
   display: grid;
-  place-content: center;
+  place-items: center;
+  padding: 60px 0;
   text-align: center;
-  color: #777480;
 }
-.empty > span {
-  font-size: 50px;
-  color: #3d3a45;
-}
-.empty h2 {
-  color: var(--white);
-  margin: 5px;
+.empty p {
+  margin: 0;
+  color: #6f6c77;
+  font-size: 12px;
 }

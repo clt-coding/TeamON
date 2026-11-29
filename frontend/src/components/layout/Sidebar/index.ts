@@ -1,2 +1,2 @@
 export { Sidebar } from "./Sidebar";
-export type { SidebarProps } from "./Sidebar";
+export type { SearchType, SidebarProps } from "./Sidebar";

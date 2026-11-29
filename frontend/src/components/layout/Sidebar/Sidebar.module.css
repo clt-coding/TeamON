@@ -1,7 +1,7 @@
 .sidebar {
   position: relative;
   flex: 0 0 258px;
-  padding: 38px 26px;
+  min-height: 0;
   border-right: 1px solid var(--line);
   background: #0e0e12;
   transition: flex-basis 0.25s;
@@ -9,6 +9,25 @@
 .sidebar.collapsed {
   flex-basis: 62px;
   padding: 42px 14px;
+}
+.panel {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+/* Heading, search type and clear filters stay put; the divider below them is the scroll edge. */
+.top {
+  flex: none;
+  padding: 38px 26px 0;
+  border-bottom: 1px solid #25242c;
+}
+.scroll {
+  flex: 1;
+  min-height: 0;
+  padding: 0 26px 38px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #2e2d36 transparent;
 }
 .collapseButton {
   position: absolute;
@@ -33,6 +52,10 @@
   gap: 18px;
   flex-direction: column;
   color: #8f8c98;
+}
+.collapsedLabel .badge {
+  color: var(--purple-light);
+  font-size: 9px;
 }
 .collapsedLabel span {
   writing-mode: vertical-rl;
@@ -151,14 +174,29 @@
   background: #211636;
   color: #c4b0f2;
 }
+.searchType + .clearFilters {
+  margin: -22px 0 14px;
+}
+.scroll > .filterGroup:first-child {
+  border-top: 0;
+}
 .clearFilters {
-  width: 100%;
+  display: block;
+  padding: 0;
   border: 0;
   background: transparent;
-  color: #686570;
+  color: #8d8a96;
   text-decoration: underline;
   font-size: 9px;
   cursor: pointer;
+}
+.clearFilters span {
+  color: var(--purple-light);
+}
+.clearFilters:disabled {
+  color: #4a4852;
+  text-decoration: none;
+  cursor: default;
 }
 
 @media (max-width: 740px) {
@@ -172,7 +210,18 @@
     position: fixed;
     z-index: 15;
     inset: 64px 0 0;
-    overflow-y: auto;
+    padding: 0;
+  }
+  .top {
+    padding: 17px 20px 0;
+  }
+  .scroll {
+    padding: 0 20px 17px;
+  }
+  .sidebar:not(.collapsed) .collapseButton {
+    position: absolute;
+    top: 14px;
+    right: 20px;
   }
   .sidebar.collapsed {
     display: flex;

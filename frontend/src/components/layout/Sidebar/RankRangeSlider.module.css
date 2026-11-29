@@ -1,0 +1,93 @@
+.slider {
+  --thumb: 16px;
+}
+.value {
+  margin: -4px 0 14px;
+  color: #c9c5d4;
+  font-size: 11px;
+}
+.track {
+  position: relative;
+  height: var(--thumb);
+}
+.track::before,
+.fill {
+  content: "";
+  position: absolute;
+  top: 50%;
+  height: 3px;
+  transform: translateY(-50%);
+  border-radius: 2px;
+}
+.track::before {
+  left: calc(var(--thumb) / 2);
+  right: calc(var(--thumb) / 2);
+  background: #2c2b33;
+}
+.fill {
+  background: var(--purple-light);
+}
+/* Two native range inputs stacked on one track; only their thumbs take clicks. */
+.track input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  background: none;
+  pointer-events: none;
+  appearance: none;
+  -webkit-appearance: none;
+}
+.track input.onTop {
+  z-index: 1;
+}
+.track input::-webkit-slider-thumb {
+  width: var(--thumb);
+  height: var(--thumb);
+  border: 2px solid #0e0e12;
+  border-radius: 50%;
+  background: var(--purple-light);
+  pointer-events: auto;
+  cursor: grab;
+  -webkit-appearance: none;
+}
+.track input::-moz-range-thumb {
+  width: var(--thumb);
+  height: var(--thumb);
+  border: 2px solid #0e0e12;
+  border-radius: 50%;
+  background: var(--purple-light);
+  pointer-events: auto;
+  cursor: grab;
+}
+.track input:focus-visible::-webkit-slider-thumb {
+  box-shadow: 0 0 0 3px #4b2f86;
+}
+.track input:focus-visible::-moz-range-thumb {
+  box-shadow: 0 0 0 3px #4b2f86;
+}
+.emblems {
+  position: relative;
+  height: 46px;
+  margin-top: 2px;
+}
+/* Crests are wide, so every other one drops to a second row to keep them apart. */
+.emblems img {
+  position: absolute;
+  top: 0;
+  width: 30px;
+  height: 30px;
+  object-fit: contain;
+  transform: translateX(-50%);
+  opacity: 0.4;
+  filter: grayscale(1);
+  transition: opacity 0.15s, filter 0.15s;
+}
+.emblems img:nth-child(even) {
+  top: 18px;
+}
+.emblems img.inRange {
+  opacity: 1;
+  filter: none;
+}

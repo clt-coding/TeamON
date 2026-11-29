@@ -1,4 +1,4 @@
-import { screen, within } from "@testing-library/react";
+import { fireEvent, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { players } from "../../data/players.mock";
 import { renderWithProviders } from "../../test/renderWithProviders";
@@ -10,7 +10,7 @@ const cardHeadings = () =>
     .map((heading) => heading.textContent);
 
 describe("DashboardPage", () => {
-  it("shows all 9 player listings", () => {
+  it("shows every player listing", () => {
     renderWithProviders(<DashboardPage />);
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(
       "Znajdź swój team.",
@@ -23,28 +23,28 @@ describe("DashboardPage", () => {
     renderWithProviders(<DashboardPage />);
     await userEvent.click(screen.getByRole("button", { name: /Jungle/, pressed: false }));
     // Everyone who plays Jungle, as a main or extra role (Noir plays Fill).
-    expect(cardHeadings().sort()).toEqual(["Noir", "Pixel", "Rewen", "Vexon"]);
+    expect(cardHeadings().sort()).toEqual(["Noir", "Pixel", "Raven", "Rewen", "Vexon"]);
   });
 
   it("filters by game mode", async () => {
     renderWithProviders(<DashboardPage />);
     await userEvent.click(screen.getByRole("button", { name: "Arena", pressed: false }));
-    expect(cardHeadings().sort()).toEqual(["Kairos", "Soren"]);
+    expect(cardHeadings().sort()).toEqual(["Kairos", "Lumi", "Soren"]);
   });
 
   it("filters by voice chat", async () => {
     renderWithProviders(<DashboardPage />);
     await userEvent.click(screen.getByRole("button", { name: "Nie" }));
-    expect(cardHeadings()).toEqual(["Soren"]);
+    expect(cardHeadings().sort()).toEqual(["Brix", "Raven", "Soren"]);
     await userEvent.click(screen.getByRole("button", { name: "Tak" }));
-    expect(cardHeadings()).toHaveLength(players.length - 1);
+    expect(cardHeadings()).toHaveLength(players.length - 3);
     expect(cardHeadings()).not.toContain("Soren");
   });
 
   it("filters by language", async () => {
     renderWithProviders(<DashboardPage />);
     await userEvent.selectOptions(screen.getByLabelText("JĘZYK"), "Niemiecki");
-    expect(cardHeadings()).toEqual(["Kairos"]);
+    expect(cardHeadings().sort()).toEqual(["Kairos", "Lumi"]);
     await userEvent.selectOptions(screen.getByLabelText("JĘZYK"), "Dowolny język");
     expect(cardHeadings()).toHaveLength(players.length);
   });
@@ -64,10 +64,52 @@ describe("DashboardPage", () => {
     expect(cardHeadings()).toEqual(["Pixel"]);
   });
 
+  it("filters by rank range", () => {
+    renderWithProviders(<DashboardPage />);
+    fireEvent.change(screen.getByLabelText("Najwyższa ranga"), { target: { value: "2" } });
+    expect(cardHeadings().sort()).toEqual(["Brix", "Hexa", "Lumi"]);
+    expect(screen.getByText("3 DOSTĘPNYCH GRACZY")).toBeInTheDocument();
+  });
+
+  it("filters by favourite champion", async () => {
+    renderWithProviders(<DashboardPage />);
+    await userEvent.click(screen.getByRole("button", { name: /ULUBIENI BOHATEROWIE/ }));
+    await userEvent.type(screen.getByLabelText("Szukaj bohatera..."), "lux");
+    await userEvent.click(screen.getByRole("checkbox", { name: "Lux" }));
+    expect(cardHeadings().sort()).toEqual(["Astra", "Lumi", "Nyxie"]);
+  });
+
+  it("stacks filters and clears them all", async () => {
+    renderWithProviders(<DashboardPage />);
+    await userEvent.click(screen.getByRole("button", { name: /Support/, pressed: false }));
+    await userEvent.selectOptions(screen.getByLabelText("JĘZYK"), "Niemiecki");
+    expect(cardHeadings().sort()).toEqual(["Kairos", "Lumi"]);
+    await userEvent.click(screen.getByRole("button", { name: "Nie" }));
+    expect(screen.getByText("Brak dostępnych graczy :(")).toBeInTheDocument();
+    expect(screen.getByText("0 DOSTĘPNYCH GRACZY")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Wyczyść filtry (03)" }));
+    expect(cardHeadings()).toHaveLength(players.length);
+    expect(screen.getByRole("button", { name: "Wyczyść filtry" })).toBeDisabled();
+  });
+
   it("shows the empty state when nothing matches", async () => {
     renderWithProviders(<DashboardPage />);
     await userEvent.type(screen.getByPlaceholderText("Szukaj gracza..."), "zzz");
-    expect(screen.getByText("Brak graczy")).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("Brak dostępnych graczy :(");
+  });
+
+  it("shows no tournament listings and keeps the filters when switching", async () => {
+    renderWithProviders(<DashboardPage />);
+    await userEvent.click(screen.getByRole("button", { name: "Arena", pressed: false }));
+    await userEvent.click(screen.getByRole("button", { name: "Turnieju" }));
+    expect(screen.queryAllByRole("heading", { level: 3 })).toHaveLength(0);
+    expect(screen.getByText("Brak ofert turniejowych :(")).toBeInTheDocument();
+    expect(screen.getByText("0 DOSTĘPNYCH TURNIEJÓW")).toBeInTheDocument();
+    // Clearing filters does not switch back to players.
+    await userEvent.click(screen.getByRole("button", { name: "Wyczyść filtry (01)" }));
+    expect(screen.getByRole("button", { name: "Turnieju" })).toHaveAttribute("aria-pressed", "true");
+    await userEvent.click(screen.getByRole("button", { name: /Gracza/ }));
+    expect(cardHeadings()).toHaveLength(players.length);
   });
 
   it("opens and closes the listing detail", async () => {
