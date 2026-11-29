@@ -63,9 +63,48 @@ Never edit a migration that is already on `main`: it has been applied and won't 
 
 ## Endpoints
 
-| Method | Path             | Description                          |
-| ------ | ---------------- | ------------------------------------ |
-| GET    | `/api/v1/health` | health check (API + database ping)   |
+| Method | Path                        | Auth          | Description                                                       |
+| ------ | --------------------------- | ------------- | ----------------------------------------------------------------- |
+| GET    | `/api/v1/health`            | –             | health check (API + database ping)                                |
+| POST   | `/api/v1/auth/email/start`  | –             | `{email, language?}` → sends a 6-digit code; `202`                |
+| POST   | `/api/v1/auth/email/verify` | –             | `{email, code}` → signs in (creates the account if new)           |
+| POST   | `/api/v1/auth/login`        | –             | `{email, password}` → signs in with a password                    |
+| POST   | `/api/v1/auth/register`     | access token  | `{username, password, passwordConfirm}` → finishes sign-up        |
+| POST   | `/api/v1/auth/refresh`      | refresh cookie| new access token + rotated refresh cookie                         |
+| POST   | `/api/v1/auth/logout`       | refresh cookie| ends the session, clears the cookie; `204`                        |
+| GET    | `/api/v1/me`                | access token  | the signed-in user                                                |
+
+### Sign-in / sign-up flow (email first)
+
+1. `email/start` sends a code (valid 10 min). The response is the same whether or not the account exists.
+2. `email/verify` checks it (5 tries per code). A new email gets an account right away, with a verified email and no username. Response: `{accessToken, accessTokenExpiresAt, user}` plus the refresh token in an httpOnly cookie (`teamon_refresh`, path `/api/v1/auth`).
+3. If `user.registrationComplete` is `false`, show the registration form and send it to `auth/register` with `Authorization: Bearer <accessToken>`. It returns a new access token marked as registered. An unfinished sign-up is picked up again at the next sign-in.
+4. Access tokens last 15 min (`JWT_ACCESS_TTL`); get a new one from `auth/refresh` (send cookies: `credentials: "include"`).
+
+**Password sign-in** (`auth/login`) works once the registration form has set a password, and returns the same response and cookie as `email/verify`. An unknown email, an account without a password and a wrong password all return `401 invalid_credentials` and take the same time, so the endpoint doesn't reveal which emails have accounts. After 5 wrong passwords, password sign-in is locked for 15 minutes (`429 account_locked`); signing in with an email code still works and lifts the lock, so the UI can offer "sign in with a code instead".
+
+Endpoints that need a fully registered user must use `middleware.RequireRegistration` (it returns `403 registration_incomplete`).
+
+Limits: one code per minute and 5 per hour per email, 20 per hour per IP (`TRUST_PROXY=true` behind a proxy). Errors look like `{"error": "invalid or expired code", "code": "invalid_code"}`; the frontend should branch on `code`.
+
+### Calling the API from the frontend (CORS)
+
+The browser may call the API only from origins in `CORS_ALLOWED_ORIGINS`. In development it defaults to the Vite servers (`http://localhost:5173`, `:4173`), so nothing needs configuring locally. Requests must send cookies, or `refresh` / `logout` won't see the refresh token:
+
+```ts
+fetch(`${import.meta.env.VITE_API_URL}/auth/refresh`, { method: "POST", credentials: "include" });
+```
+
+In production, set `CORS_ALLOWED_ORIGINS` to the frontend's address. Where the frontend and API live decides `COOKIE_SAMESITE`:
+
+| Frontend / API | Example | `COOKIE_SAMESITE` |
+| --- | --- | --- |
+| same site | `teamon.pl` + `api.teamon.pl` | `lax` (default, safest) |
+| different sites | `teamon.vercel.app` + `teamon-api.onrender.com` | `none` (forces `Secure`, HTTPS only) |
+
+Some browsers (Safari, Firefox with strict tracking protection) block cross-site cookies even with `SameSite=None`, so a custom domain with the API on a subdomain is the most reliable setup.
+
+In development without `RESEND_API_KEY`, the email (with the code) is printed in the server log instead of being sent. With Resend, `EMAIL_FROM` must use a domain verified in Resend (`onboarding@resend.dev` can only send to your own Resend account email).
 
 ## Tests
 
@@ -73,10 +112,29 @@ Never edit a migration that is already on `main`: it has been applied and won't 
 go test -race -cover ./...
 ```
 
-The database integration test is skipped unless `TEST_DATABASE_URL` is set:
+Tests that need PostgreSQL (`internal/repository`, the database pool integration test) are skipped unless `TEST_DATABASE_URL` points to a database with the migrations applied. CI always runs them. Locally, with `supabase start` (applies migrations automatically):
 
 ```bash
-TEST_DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:54322/postgres go test ./internal/database/
+TEST_DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:54322/postgres go test -race -cover ./...
+```
+
+### Postman
+
+`postman/` has a collection with tests for every endpoint (`TeamON.postman_collection.json`) and a local environment (`TeamON.local.postman_environment.json`). In Postman: **Import** both files, select the **TeamON local** environment (`baseUrl` = `http://localhost:8080/api/v1`), start the API (`air`), then run the folders in order:
+
+1. **01 Health & validation**: validation errors, missing/invalid tokens, CORS. Runs on its own.
+2. **02 Sign-up: request code**: sends a code to a new `postman+<time>@example.com` address.
+3. Copy the code from the server log (`Twój kod TeamON: 123456`; in development emails are only logged) into the environment variable **`otp_code`**.
+4. **03 Sign-up: finish**: verify, registration (with its validation errors), `/me`, refresh, logout, password login.
+5. **04 Lockout** (optional): 5 wrong passwords, then checks the right one is refused. That account stays locked for 15 minutes.
+
+Each run creates a new account. Requesting codes is limited to 20 per hour per IP, so about 20 full runs per hour.
+
+From the terminal (Postman's CLI, [newman](https://www.npmjs.com/package/newman)), with the code passed in for folder 03:
+
+```bash
+npx newman run postman/TeamON.postman_collection.json -e postman/TeamON.local.postman_environment.json --folder "01 Health & validation" --folder "02 Sign-up: request code" --export-environment /tmp/teamon-env.json
+npx newman run postman/TeamON.postman_collection.json -e /tmp/teamon-env.json --env-var otp_code=123456 --folder "03 Sign-up: finish (set otp_code first)" --folder "04 Lockout (optional)"
 ```
 
 ## Before pushing

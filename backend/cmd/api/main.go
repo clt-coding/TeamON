@@ -16,6 +16,11 @@ import (
 	"github.com/clt-coding/TeamON/backend/internal/database"
 	"github.com/clt-coding/TeamON/backend/internal/http/handler"
 	"github.com/clt-coding/TeamON/backend/internal/http/routes"
+	"github.com/clt-coding/TeamON/backend/internal/pkg/hasher"
+	"github.com/clt-coding/TeamON/backend/internal/pkg/jwt"
+	"github.com/clt-coding/TeamON/backend/internal/pkg/mailer"
+	"github.com/clt-coding/TeamON/backend/internal/repository"
+	"github.com/clt-coding/TeamON/backend/internal/service"
 )
 
 // Replaced in tests.
@@ -27,6 +32,7 @@ var (
 // db is what the server needs from the database pool (*pgxpool.Pool).
 type db interface {
 	handler.Pinger
+	repository.DBTX
 	Close()
 }
 
@@ -70,14 +76,14 @@ func run[D db](
 	}
 
 	srv := &http.Server{
-		Handler:           routes.New(log, pool),
+		Handler:           newRouter(cfg, log, pool),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       15 * time.Second,
 		WriteTimeout:      15 * time.Second,
 		IdleTimeout:       60 * time.Second,
 	}
 
-	log.Info("server starting", "addr", ln.Addr().String(), "env", cfg.AppEnv)
+	log.Info("server starting", "addr", ln.Addr().String(), "env", cfg.AppEnv, "cors_origins", cfg.CORSAllowedOrigins)
 	if onListen != nil {
 		onListen(ln)
 	}
@@ -95,6 +101,44 @@ func run[D db](
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	return srv.Shutdown(shutdownCtx)
+}
+
+// newRouter wires repositories, services and handlers together.
+func newRouter(cfg *config.Config, log *slog.Logger, pool db) http.Handler {
+	tokens := jwt.NewManager(cfg.JWTSecret, cfg.JWTAccessTTL)
+
+	authService := service.NewAuthService(service.AuthDeps{
+		Users:     repository.NewUserRepository(pool),
+		OTPs:      repository.NewOTPRepository(pool),
+		Sessions:  repository.NewSessionRepository(pool),
+		Tokens:    tokens,
+		Passwords: hasher.NewPasswordHasher(hasher.DefaultParams),
+		Codes:     hasher.NewCodeHasher(cfg.OTPSecret),
+		Mailer:    newMailer(cfg, log),
+		Config:    service.DefaultAuthConfig(cfg.RefreshTTL()),
+	})
+
+	return routes.New(routes.Deps{
+		Log:         log,
+		CORSOrigins: cfg.CORSAllowedOrigins,
+		DB:          pool,
+		Auth: handler.NewAuth(authService, handler.AuthOptions{
+			SecureCookies: cfg.SecureCookies(),
+			SameSite:      cfg.CookieSameSite,
+			TrustProxy:    cfg.TrustProxy,
+		}, log),
+		Tokens: tokens,
+	})
+}
+
+// newMailer sends through Resend, or only logs emails in development when no
+// RESEND_API_KEY is set (config.Load rejects that outside development).
+func newMailer(cfg *config.Config, log *slog.Logger) mailer.Sender {
+	if cfg.ResendAPIKey == "" {
+		log.Warn("RESEND_API_KEY not set: emails are only logged, not sent")
+		return mailer.NewLog(log)
+	}
+	return mailer.NewResend(cfg.ResendAPIKey, cfg.EmailFrom)
 }
 
 func newLogger(cfg *config.Config) *slog.Logger {
