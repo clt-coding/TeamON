@@ -183,7 +183,7 @@ func TestStartEmailAuthErrors(t *testing.T) {
 		{name: "IP count fails", setup: func(e *testEnv) { e.otps.ipErr = errBoom }, wantErr: errBoom},
 		{name: "no randomness", setup: func(e *testEnv) { e.svc.random = failingReader{} }, wantErr: errBoom},
 		{name: "store fails", setup: func(e *testEnv) { e.otps.createErr = errBoom }, wantErr: errBoom, wantMsg: "store code"},
-		{name: "email fails", setup: func(e *testEnv) { e.mail.err = errBoom }, wantErr: errBoom, wantMsg: "send code"},
+		{name: "email fails", setup: func(e *testEnv) { e.mail.err = errBoom }, wantErr: domain.ErrEmailNotSent},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -473,5 +473,29 @@ func TestTruncate(t *testing.T) {
 	}
 	if got := truncate("zażółć", 3); got != "zaż" {
 		t.Errorf("truncate(zażółć, 3) = %q, want whole runes", got)
+	}
+}
+
+func TestStartEmailAuthUnsentCodeIsDeleted(t *testing.T) {
+	e := newTestEnv()
+	e.mail.err = errBoom
+
+	err := e.svc.StartEmailAuth(context.Background(), StartEmailInput{Email: "nyxie@example.com"})
+	if !errors.Is(err, domain.ErrEmailNotSent) || !errors.Is(err, errBoom) {
+		t.Fatalf("error = %v, want ErrEmailNotSent wrapping the mailer error", err)
+	}
+	if len(e.otps.deleted) != 1 || e.otps.deleted[0] != "otp-1" {
+		t.Errorf("deleted = %v; the unsent code must be removed so it doesn't start the cooldown", e.otps.deleted)
+	}
+}
+
+func TestStartEmailAuthUnsentCodeDeleteFails(t *testing.T) {
+	e := newTestEnv()
+	e.mail.err = errBoom
+	e.otps.deleteErr = errors.New("db down")
+
+	err := e.svc.StartEmailAuth(context.Background(), StartEmailInput{Email: "nyxie@example.com"})
+	if !errors.Is(err, domain.ErrEmailNotSent) || !strings.Contains(err.Error(), "delete unsent code: db down") {
+		t.Errorf("error = %v, want both the send and the delete failure", err)
 	}
 }

@@ -29,7 +29,8 @@ type UserStore interface {
 type OTPStore interface {
 	CountSince(ctx context.Context, email string, purpose domain.OTPPurpose, since time.Time) (int, error)
 	CountByIPSince(ctx context.Context, ip string, since time.Time) (int, error)
-	Create(ctx context.Context, otp domain.NewOTP) error
+	Create(ctx context.Context, otp domain.NewOTP) (string, error)
+	Delete(ctx context.Context, id string) error
 	ReserveAttempt(ctx context.Context, email string, purpose domain.OTPPurpose, maxAttempts int) (*domain.OTPCode, error)
 	HasExhaustedCode(ctx context.Context, email string, purpose domain.OTPPurpose, maxAttempts int) (bool, error)
 	MarkUsed(ctx context.Context, id string) (bool, error)
@@ -144,7 +145,7 @@ func (s *AuthService) StartEmailAuth(ctx context.Context, in StartEmailInput) er
 	if err != nil {
 		return err
 	}
-	err = s.OTPs.Create(ctx, domain.NewOTP{
+	otpID, err := s.OTPs.Create(ctx, domain.NewOTP{
 		Email:     email,
 		Purpose:   domain.OTPPurposeAuth,
 		CodeHash:  s.Codes.Hash(email, string(domain.OTPPurposeAuth), code),
@@ -156,7 +157,12 @@ func (s *AuthService) StartEmailAuth(ctx context.Context, in StartEmailInput) er
 	}
 
 	if err := s.Mailer.Send(ctx, authCodeEmail(email, code, s.Config.CodeTTL, in.Language)); err != nil {
-		return fmt.Errorf("send code: %w", err)
+		// The user never got this code: drop it so it doesn't start the
+		// resend cooldown and they can retry right away.
+		if delErr := s.OTPs.Delete(context.WithoutCancel(ctx), otpID); delErr != nil {
+			err = errors.Join(err, fmt.Errorf("delete unsent code: %w", delErr))
+		}
+		return fmt.Errorf("%w: %w", domain.ErrEmailNotSent, err)
 	}
 	return nil
 }

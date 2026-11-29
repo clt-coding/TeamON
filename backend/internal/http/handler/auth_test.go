@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -344,6 +345,7 @@ func TestWriteErrorMapping(t *testing.T) {
 		{domain.ErrInvalidCode, 400, "invalid_code"},
 		{domain.ErrTooManyAttempts, 429, "too_many_attempts"},
 		{domain.ErrRateLimited, 429, "rate_limited"},
+		{domain.ErrEmailNotSent, 503, "email_not_sent"},
 		{domain.ErrUsernameTaken, 409, "username_taken"},
 		{domain.ErrRegistrationComplete, 409, "registration_complete"},
 		{domain.ErrInvalidSession, 401, "invalid_session"},
@@ -451,5 +453,23 @@ func TestLogin(t *testing.T) {
 	}
 	if c := refreshCookie(t, w); c.Value != "refresh" || !c.HttpOnly || !c.Secure {
 		t.Errorf("cookie = %+v", c)
+	}
+}
+
+func TestEmailNotSentIsLoggedWithTheCause(t *testing.T) {
+	cause := fmt.Errorf("%w: resend: status 422: invalid to field", domain.ErrEmailNotSent)
+	h, logs := newHandler(&fakeAuth{err: cause}, AuthOptions{})
+
+	w := do(h.StartEmail, http.MethodPost, `{"email":"a@b.co"}`)
+
+	body := decode[httpx.ErrorBody](t, w)
+	if w.Code != http.StatusServiceUnavailable || body.Code != "email_not_sent" {
+		t.Fatalf("status = %d, body = %+v", w.Code, body)
+	}
+	if strings.Contains(w.Body.String(), "resend") {
+		t.Error("the provider's answer must not reach the client")
+	}
+	if !strings.Contains(logs.String(), "invalid to field") {
+		t.Errorf("log %q should contain the provider's answer", logs.String())
 	}
 }

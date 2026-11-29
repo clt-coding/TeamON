@@ -251,6 +251,7 @@ var errorMappings = map[error]errorMapping{
 	domain.ErrInvalidCode:          {http.StatusBadRequest, "invalid_code"},
 	domain.ErrTooManyAttempts:      {http.StatusTooManyRequests, "too_many_attempts"},
 	domain.ErrRateLimited:          {http.StatusTooManyRequests, "rate_limited"},
+	domain.ErrEmailNotSent:         {http.StatusServiceUnavailable, "email_not_sent"},
 	domain.ErrUsernameTaken:        {http.StatusConflict, "username_taken"},
 	domain.ErrRegistrationComplete: {http.StatusConflict, "registration_complete"},
 	domain.ErrInvalidSession:       {http.StatusUnauthorized, "invalid_session"},
@@ -260,10 +261,14 @@ var errorMappings = map[error]errorMapping{
 }
 
 // writeError turns a domain error into its HTTP response. Anything else is
-// logged and returned as a generic 500, without internal details.
+// returned as a generic 500, without internal details. Every 5xx is logged
+// with the full error (e.g. the email provider's answer).
 func (h *Auth) writeError(w http.ResponseWriter, r *http.Request, err error) {
 	for target, m := range errorMappings {
 		if errors.Is(err, target) {
+			if m.status >= http.StatusInternalServerError {
+				h.log.ErrorContext(r.Context(), "request failed", "method", r.Method, "path", r.URL.Path, "error", err)
+			}
 			httpx.WriteError(w, m.status, m.code, target.Error())
 			return
 		}

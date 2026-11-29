@@ -40,17 +40,26 @@ func (r *OTPRepository) CountByIPSince(ctx context.Context, ip string, since tim
 	return n, err
 }
 
-// Create stores a new code and invalidates the earlier unused codes for the
-// same email and purpose, so only the newest code works.
-func (r *OTPRepository) Create(ctx context.Context, otp domain.NewOTP) error {
-	_, err := r.db.Exec(ctx, `
+// Create stores a new code, invalidates the earlier unused codes for the
+// same email and purpose (so only the newest code works) and returns its ID.
+func (r *OTPRepository) Create(ctx context.Context, otp domain.NewOTP) (string, error) {
+	var id string
+	err := r.db.QueryRow(ctx, `
 		with invalidated as (
 		  update otp_codes set used_at = now()
 		  where email = $1 and purpose = $2 and used_at is null
 		)
 		insert into otp_codes (email, purpose, code_hash, ip_address, expires_at)
-		values ($1, $2, $3, nullif($4, '')::inet, $5)`,
-		otp.Email, string(otp.Purpose), otp.CodeHash, otp.IPAddress, otp.ExpiresAt)
+		values ($1, $2, $3, nullif($4, '')::inet, $5)
+		returning id::text`,
+		otp.Email, string(otp.Purpose), otp.CodeHash, otp.IPAddress, otp.ExpiresAt).Scan(&id)
+	return id, err
+}
+
+// Delete removes a code, e.g. one whose email could not be sent, so it
+// doesn't count towards the rate limits.
+func (r *OTPRepository) Delete(ctx context.Context, id string) error {
+	_, err := r.db.Exec(ctx, `delete from otp_codes where id = $1`, id)
 	return err
 }
 

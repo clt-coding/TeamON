@@ -85,7 +85,7 @@ Never edit a migration that is already on `main`: it has been applied and won't 
 
 Endpoints that need a fully registered user must use `middleware.RequireRegistration` (it returns `403 registration_incomplete`).
 
-Limits: one code per minute and 5 per hour per email, 20 per hour per IP (`TRUST_PROXY=true` behind a proxy). Errors look like `{"error": "invalid or expired code", "code": "invalid_code"}`; the frontend should branch on `code`.
+Limits: one code per minute and 5 per hour per email, 20 per hour per IP (`TRUST_PROXY=true` behind a proxy). If the email can't be sent (e.g. Resend is down or rejects the address), the API returns `503 email_not_sent`, logs the provider's answer, and the failed attempt doesn't count towards the limits, so the user can retry right away. Errors look like `{"error": "invalid or expired code", "code": "invalid_code"}`; the frontend should branch on `code`.
 
 ### Calling the API from the frontend (CORS)
 
@@ -123,8 +123,8 @@ TEST_DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:54322/postgres go tes
 `postman/` has a collection with tests for every endpoint (`TeamON.postman_collection.json`) and a local environment (`TeamON.local.postman_environment.json`). In Postman: **Import** both files, select the **TeamON local** environment (`baseUrl` = `http://localhost:8080/api/v1`), start the API (`air`), then run the folders in order:
 
 1. **01 Health & validation**: validation errors, missing/invalid tokens, CORS. Runs on its own.
-2. **02 Sign-up: request code**: sends a code to a new `postman+<time>@example.com` address.
-3. Copy the code from the server log (`Twój kod TeamON: 123456`; in development emails are only logged) into the environment variable **`otp_code`**.
+2. **02 Sign-up: request code**: sends a code to a new address. If the API has `RESEND_API_KEY` set (real emails), first put **your own address** in the environment variable **`testEmail`**: each run uses a `+` alias of it (`you+pm1795…@gmail.com`), which arrives in your normal inbox. Resend rejects `@example.com`, which the collection uses when `testEmail` is empty; that works only without `RESEND_API_KEY`.
+3. Copy the code from the inbox (or, without `RESEND_API_KEY`, from the server log: `Twój kod TeamON: 123456`) into the environment variable **`otp_code`**.
 4. **03 Sign-up: finish**: verify, registration (with its validation errors), `/me`, refresh, logout, password login.
 5. **04 Lockout** (optional): 5 wrong passwords, then checks the right one is refused. That account stays locked for 15 minutes.
 

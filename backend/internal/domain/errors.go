@@ -18,6 +18,7 @@ var (
 	ErrInvalidCode     = errors.New("invalid or expired code")
 	ErrTooManyAttempts = errors.New("too many wrong attempts, request a new code")
 	ErrRateLimited     = errors.New("too many codes requested, try again later")
+	ErrEmailNotSent    = errors.New("could not send the email, try again in a moment")
 
 	ErrInvalidSession = errors.New("session expired or invalid, sign in again")
 

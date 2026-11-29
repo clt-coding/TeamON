@@ -95,6 +95,8 @@ type fakeOTPs struct {
 	ipCalls    int
 	createErr  error
 	created    []domain.NewOTP
+	deleteErr  error
+	deleted    []string
 
 	reserveErr    error
 	reserveCalls  int
@@ -117,12 +119,17 @@ func (f *fakeOTPs) CountByIPSince(context.Context, string, time.Time) (int, erro
 	return f.ipCount, f.ipErr
 }
 
-func (f *fakeOTPs) Create(_ context.Context, otp domain.NewOTP) error {
+func (f *fakeOTPs) Create(_ context.Context, otp domain.NewOTP) (string, error) {
 	if f.createErr != nil {
-		return f.createErr
+		return "", f.createErr
 	}
 	f.created = append(f.created, otp)
-	return nil
+	return "otp-1", nil
+}
+
+func (f *fakeOTPs) Delete(_ context.Context, id string) error {
+	f.deleted = append(f.deleted, id)
+	return f.deleteErr
 }
 
 // ReserveAttempt returns the last created code.

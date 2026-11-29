@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "44b62502-ead8-5075-a399-5ecd0b693217",
     "name": "TeamON API",
-    "description": "Tests for the TeamON backend (backend/README.md, section Postman).\n\nRun order:\n1. **01 Health & validation**: runs on its own.\n2. **02 Sign-up: request code**: sends a code to a new address.\n3. Copy the code from the server log (\"Twój kod TeamON: 123456\") or the inbox into the `otp_code` environment variable.\n4. **03 Sign-up: finish**: verify, register, refresh, logout, password login.\n5. **04 Lockout** (optional): locks password sign-in of that account for 15 minutes.\n\nSelect the **TeamON local** environment first.",
+    "description": "Tests for the TeamON backend (backend/README.md, section Postman).\n\nRun order:\n1. **01 Health & validation**: runs on its own.\n2. **02 Sign-up: request code**: sends a code to a new address. With a Resend key set in the API, put your own address in the `testEmail` variable first; each run uses a + alias of it.\n3. Copy the code from the inbox (or, without a Resend key, from the server log: \"Twój kod TeamON: 123456\") into the `otp_code` environment variable.\n4. **03 Sign-up: finish**: verify, register, refresh, logout, password login.\n5. **04 Lockout** (optional): locks password sign-in of that account for 15 minutes.\n\nSelect the **TeamON local** environment first.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "item": [
@@ -623,8 +623,19 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "// A new email on every run, so each run signs up a new account.",
-                  "pm.environment.set(\"email\", `postman+${Date.now()}@example.com`);",
+                  "// A new address on every run, so each run signs up a new account.",
+                  "// With RESEND_API_KEY set, codes are really sent: put your own address in the",
+                  "// testEmail variable and each run uses a \"+\" alias of it (you+pm123@gmail.com),",
+                  "// which lands in your normal inbox. Without testEmail, @example.com is used,",
+                  "// which works only when the API runs without RESEND_API_KEY (code in the log).",
+                  "const base = (pm.environment.get(\"testEmail\") || \"\").trim().toLowerCase();",
+                  "const stamp = `pm${Date.now()}`;",
+                  "let email = `postman+${stamp}@example.com`;",
+                  "if (base.includes(\"@\")) {",
+                  "    const [local, domain] = base.split(\"@\");",
+                  "    email = `${local.split(\"+\")[0]}+${stamp}@${domain}`;",
+                  "}",
+                  "pm.environment.set(\"email\", email);",
                   "pm.environment.unset(\"otp_code\");"
                 ]
               }
@@ -636,8 +647,8 @@
                 "exec": [
                   "pm.test(\"status 202\", () => pm.response.to.have.status(202));",
                   "pm.test(\"code sent\", () => pm.expect(pm.response.json().status).to.eql(\"code_sent\"));",
-                  "console.log(`Code sent to ${pm.environment.get(\"email\")}. Copy it from the server log ` +",
-                  "    `(\"Twój kod TeamON: ...\") or the inbox into the otp_code environment variable, ` +",
+                  "console.log(`Code sent to ${pm.environment.get(\"email\")}. Copy it from the inbox ` +",
+                  "    `(or the server log without RESEND_API_KEY) into the otp_code environment variable, ` +",
                   "    `then run folder 03.`);"
                 ]
               }
