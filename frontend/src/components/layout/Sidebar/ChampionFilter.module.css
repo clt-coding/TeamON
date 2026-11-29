@@ -1,0 +1,81 @@
+.root {
+  position: relative;
+}
+/* Same look as the language <select>. */
+.trigger {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px;
+  border: 1px solid #2a2931;
+  border-radius: 3px;
+  background: #141419;
+  color: #aaa7b2;
+  font-size: 10px;
+  text-align: left;
+  cursor: pointer;
+}
+.trigger svg {
+  transform: rotate(90deg);
+  transition: transform 0.2s;
+}
+.trigger.open {
+  border-color: #6c46b7;
+}
+.trigger.open svg {
+  transform: rotate(-90deg);
+}
+.panel {
+  margin-top: 6px;
+  border: 1px solid #2a2931;
+  border-radius: 3px;
+  background: #121217;
+}
+.search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-bottom: 1px solid #25242c;
+  color: #65626d;
+}
+.search input {
+  width: 100%;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--white);
+  font-size: 10px;
+}
+.list {
+  max-height: 220px;
+  margin: 0;
+  padding: 4px 0;
+  list-style: none;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #34323d transparent;
+}
+.list label {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 6px 10px;
+  color: #aaa7b2;
+  font-size: 10px;
+  cursor: pointer;
+}
+.list label:hover {
+  background: #1a1a21;
+}
+.list input {
+  margin: 0;
+  accent-color: var(--purple-light);
+}
+.none {
+  margin: 0;
+  padding: 12px 10px;
+  color: #6f6c77;
+  font-size: 10px;
+}

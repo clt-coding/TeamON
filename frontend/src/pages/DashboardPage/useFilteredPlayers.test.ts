@@ -1,14 +1,22 @@
 import { renderHook } from "@testing-library/react";
+import { DEFAULT_FILTERS, type Filters } from "../../data/filters";
 import { players } from "../../data/players.mock";
 import { filterPlayers, sortPlayers, useFilteredPlayers } from "./useFilteredPlayers";
 
+const run = (changes: Partial<Filters>, search = "") =>
+  filterPlayers(players, { ...DEFAULT_FILTERS, ...changes }, search);
+const names = (changes: Partial<Filters>, search = "") =>
+  run(changes, search)
+    .map((p) => p.username)
+    .sort();
+
 describe("filterPlayers", () => {
-  it("returns everyone with no filters", () => {
-    expect(filterPlayers(players, [], "")).toHaveLength(players.length);
+  it("returns everyone with the default filters", () => {
+    expect(run({})).toHaveLength(players.length);
   });
 
   it("filters by any of the selected positions", () => {
-    const result = filterPlayers(players, ["Top", "Mid"], "");
+    const result = run({ positions: ["Top", "Mid"] });
     expect(result.length).toBeGreaterThan(0);
     expect(
       result.every((p) => p.positions.some((pos) => ["Top", "Mid"].includes(pos))),
@@ -16,45 +24,78 @@ describe("filterPlayers", () => {
   });
 
   it("searches username case-insensitively", () => {
-    expect(filterPlayers(players, [], "nyx").map((p) => p.username)).toEqual([
-      "Nyxie",
-    ]);
+    expect(names({}, "nyx")).toEqual(["Nyxie"]);
   });
 
   it("searches listing titles", () => {
-    expect(
-      filterPlayers(players, [], "turnieje").map((p) => p.username),
-    ).toContain("Rewen");
+    expect(names({}, "turnieje")).toContain("Rewen");
   });
 
   it("matches players by any of their roles", () => {
-    const result = filterPlayers(players, ["Jungle"], "").map((p) => p.username);
-    expect(result).toEqual(expect.arrayContaining(["Vexon", "Rewen", "Pixel"]));
+    expect(names({ positions: ["Jungle"] })).toEqual(
+      expect.arrayContaining(["Vexon", "Rewen", "Pixel", "Raven"]),
+    );
   });
 
   it("filters by any of the selected game modes", () => {
-    const result = filterPlayers(players, [], "", ["ARAM", "Arena"]);
+    const result = run({ gameModes: ["ARAM", "Arena"] });
     expect(result.length).toBeGreaterThan(0);
     expect(
       result.every((p) => p.gameModes.some((m) => ["ARAM", "Arena"].includes(m))),
     ).toBe(true);
   });
 
-  it("combines game mode and role", () => {
-    expect(
-      filterPlayers(players, ["Jungle"], "", ["Flex"]).map((p) => p.username).sort(),
-    ).toEqual(["Noir", "Pixel", "Rewen", "Vexon"]);
+  it("filters by an inclusive rank range", () => {
+    // Iron (0) to Silver (2).
+    expect(names({ rankRange: [0, 2] })).toEqual(["Brix", "Hexa", "Lumi"]);
+    // Grandmaster (8) to Challenger (9).
+    expect(names({ rankRange: [8, 9] })).toEqual(["Kyo", "Raven"]);
+    // A single tier.
+    expect(names({ rankRange: [7, 7] })).toEqual(["Noir"]);
   });
 
-  it("combines position and search", () => {
-    expect(filterPlayers(players, ["Jungle"], "nyx")).toEqual([]);
+  it("filters by language", () => {
+    expect(names({ language: "DE" })).toEqual(["Kairos", "Lumi"]);
+  });
+
+  it("filters by voice chat", () => {
+    expect(names({ voiceChat: "no" })).toEqual(["Brix", "Raven", "Soren"]);
+    expect(run({ voiceChat: "yes" })).toHaveLength(players.length - 3);
+  });
+
+  it("filters by any of the selected favourite champions", () => {
+    expect(names({ champions: ["Lux"] })).toEqual(["Astra", "Lumi", "Nyxie"]);
+    expect(names({ champions: ["Lux", "Jinx"] })).toEqual(
+      expect.arrayContaining(["Kyo", "Lumi", "Nyxie"]),
+    );
+  });
+
+  it("stacks every filter with AND", () => {
+    expect(names({ positions: ["Jungle"], gameModes: ["Flex"] })).toEqual([
+      "Noir",
+      "Pixel",
+      "Raven",
+      "Rewen",
+      "Vexon",
+    ]);
+    expect(names({ positions: ["Jungle"], gameModes: ["Flex"], voiceChat: "no" })).toEqual([
+      "Raven",
+    ]);
+    expect(names({ positions: ["Support"], language: "DE", champions: ["Lux"] })).toEqual([
+      "Lumi",
+    ]);
+    expect(run({ positions: ["Support"], rankRange: [9, 9] })).toEqual([]);
+  });
+
+  it("combines filters and search", () => {
+    expect(run({ positions: ["Jungle"] }, "nyx")).toEqual([]);
   });
 });
 
 describe("useFilteredPlayers", () => {
   it("returns the filtered list", () => {
     const { result } = renderHook(() =>
-      useFilteredPlayers(players, ["Support"], ""),
+      useFilteredPlayers(players, { ...DEFAULT_FILTERS, positions: ["Support"] }, ""),
     );
     expect(result.current.every((p) => p.positions.includes("Support"))).toBe(true);
   });
