@@ -89,10 +89,10 @@ Limits: one code per minute and 5 per hour per email, 20 per hour per IP (`TRUST
 
 ### Calling the API from the frontend (CORS)
 
-The browser may call the API only from origins in `CORS_ALLOWED_ORIGINS`. In development it defaults to the Vite servers (`http://localhost:5173`, `:4173`), so nothing needs configuring locally. Requests must send cookies, or `refresh` / `logout` won't see the refresh token:
+The browser may call the API only from origins in `CORS_ALLOWED_ORIGINS`. In development it defaults to the Vite servers (`http://localhost:5173`, `:4173`), so nothing needs configuring locally. Requests must send cookies, or `refresh` / `logout` won't see the refresh token. The frontend's API client (`frontend/src/lib/api`, see [frontend/README.md](../frontend/README.md#calling-the-api)) already does this, and reads the API address from `VITE_API_URL`:
 
 ```ts
-fetch(`${import.meta.env.VITE_API_URL}/auth/refresh`, { method: "POST", credentials: "include" });
+fetch(`${import.meta.env.VITE_API_URL}/api/v1/auth/refresh`, { method: "POST", credentials: "include" });
 ```
 
 In production, set `CORS_ALLOWED_ORIGINS` to the frontend's address. Where the frontend and API live decides `COOKIE_SAMESITE`:

@@ -1,78 +1,63 @@
-# React + TypeScript + Vite
+# TeamON frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+React 19 + TypeScript + Vite web app. The project layout and plans are in [docs/ARCHITECTURE.md](../docs/ARCHITECTURE.md).
 
-Currently, two official plugins are available:
+## Running locally
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+Needs Node 22 (same as CI).
 
-## React Compiler
-
-The React Compiler is enabled on this template. See [this documentation](https://react.dev/learn/react-compiler) for more information.
-
-Note: This will impact Vite dev & build performances.
-You can also try [the experimental native React Compiler support in plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react/README.md#rust-react-compiler) by using `compiler: true` in the plugin options instead of using the Babel plugin.
-
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
-
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
-
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-
+```bash
+npm install
+cp .env.example .env.local   # optional: only if the backend isn't on http://localhost:8080
+npm run dev                  # http://localhost:5173
 ```
 
-You can also install [eslint-plugin-react-x](https://npmx.dev/package/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://npmx.dev/package/eslint-plugin-react-dom) for React-specific lint rules:
+To talk to the API, run the backend too ([backend/README.md](../backend/README.md)). Its CORS settings already allow `localhost:5173` in development.
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+## Scripts
 
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+| Command            | What it does                         |
+| ------------------ | ------------------------------------ |
+| `npm run dev`      | dev server with hot reload           |
+| `npm run build`    | type-check (`tsc -b`) and build      |
+| `npm run preview`  | serve the build on `localhost:4173`  |
+| `npm run lint`     | ESLint                               |
+| `npm test`         | Vitest in watch mode                 |
+| `npm run test:run` | Vitest once (what CI runs)           |
 
+## Environment variables
+
+Vite reads `.env.local` (ignored by git) for `dev`, `build` and the tests. Only `VITE_*` variables reach the app, and they end up in the built JavaScript, so they must never hold secrets. See [.env.example](.env.example).
+
+| Variable       | Default                 | Meaning                                                     |
+| -------------- | ----------------------- | ----------------------------------------------------------- |
+| `VITE_API_URL` | `http://localhost:8080` | backend base URL, without `/api/v1` and without a trailing `/` |
+
+Values are fixed at build time, so for a deploy set `VITE_API_URL` in the hosting's settings (e.g. Vercel → Environment Variables) before building.
+
+## Calling the API
+
+Everything goes through `src/lib/api` (import from `src/lib/api`, not from the files inside):
+
+- `apiCall<T>(path, { method, body, auth, signal })` sends JSON with the refresh cookie (`credentials: "include"`) and the access token, and throws `ApiError` (`status`, `code`, `message`) on failure. Branch on `code`, e.g. `invalid_code`, `rate_limited`, `network_error`.
+- One function per endpoint: `startEmailAuth`, `verifyEmailCode`, `loginWithPassword`, `register`, `refresh`, `logout`, `getMe`, `getHealth`. New endpoints get their own file next to them (e.g. `listings.ts`) and are exported from `index.ts`.
+
+The access token is kept only in memory. On app start call `refresh()`: it restores the session from the httpOnly refresh cookie, or throws `invalid_session` when the user is signed out. An expired access token is refreshed automatically once per request.
+
+Sign-in flow:
+
+```ts
+import { ApiError, startEmailAuth, verifyEmailCode } from "../lib/api";
+
+await startEmailAuth(email, language);              // the user gets a 6-digit code
+const { user } = await verifyEmailCode(email, code);
+if (!user.registrationComplete) {
+  // show the register form → register({ username, password, passwordConfirm })
+}
 ```
+
+The full list of endpoints and error codes is in [backend/README.md](../backend/README.md#endpoints).
+
+## Tests
+
+Tests sit next to the code (`*.test.ts(x)`) and run in jsdom. API functions are tested with a mocked `fetch` (`src/lib/api/testUtils.ts`), so they don't need a running backend.
