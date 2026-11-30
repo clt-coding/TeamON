@@ -30,6 +30,7 @@ frontend/src/
 ├── context/      # AppContext: UI language (PL/EN), saved in localStorage
 ├── data/         # mock data and static lists (ranks, positions, champions, filters)
 ├── i18n/         # pl.json / en.json translations and the useTranslation hook
+├── lib/api/      # API client (apiCall, ApiError) and one function per endpoint
 ├── types/        # shared TypeScript types (Player, Position, GameMode…)
 ├── styles/       # global styles and the purple dark/light theme
 ├── routes.ts     # route paths
@@ -47,7 +48,7 @@ frontend/src/
 
 ### Where the data comes from today
 
-There is **no backend yet**. All data is hard-coded in `frontend/src/data/players.mock.ts`:
+The pages don't call the backend yet. The API client for the existing auth endpoints is ready in `frontend/src/lib/api` (see [Connecting the frontend](#connecting-the-frontend)), but there are no sign-in screens using it, and the backend has no player or listing endpoints yet. All page data is hard-coded in `frontend/src/data/players.mock.ts`:
 
 - `players`: the list shown on the dashboard and landing page
 - `currentUser`: a fake logged-in user (just `players[0]`)
@@ -165,12 +166,17 @@ Same pattern as the frontend: each workflow runs only on changes to `backend/**`
 
 ### Connecting the frontend
 
-Once the API exists:
+Done:
 
-1. Add an API client in `frontend/src/api/` (one module per resource, e.g. `listings.ts`).
-2. Read the API base URL from a Vite env variable (`VITE_API_URL`).
-3. Replace the imports from `data/players.mock.ts` page by page. Keep the mock file for tests.
-4. Move filtering and sorting to the backend once the data is large enough that loading everything in the browser is slow.
+- **API client** in `frontend/src/lib/api/`: `apiCall` in `client.ts` and one module per resource (`auth.ts`, `health.ts`; next e.g. `listings.ts`), all exported from `index.ts`. Usage: [frontend/README.md](../frontend/README.md#calling-the-api).
+- **API address** from the Vite env variable `VITE_API_URL` (default `http://localhost:8080`; `frontend/.env.example`). It is built into the bundle, so it is set in the hosting's settings at build time.
+- **Tokens:** the access token is kept only in memory (not `localStorage`, which any injected script could read). The refresh token is an httpOnly cookie the frontend never sees. `refresh()` on app start restores the session, and `apiCall` refreshes an expired access token by itself.
+
+Next:
+
+1. Sign-in screens: email → code → register form when `user.registrationComplete` is `false`, plus password sign-in; a signed-in user in context instead of `currentUser`.
+2. Replace the imports from `data/players.mock.ts` page by page as the endpoints appear. Keep the mock file for tests.
+3. Move filtering and sorting to the backend once the data is large enough that loading everything in the browser is slow.
 
 ## Decisions still open
 

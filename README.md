@@ -15,6 +15,8 @@ Built as a dedicated alternative to generic Discord servers, TeamON solves the s
 
 * [Contributing](docs/CONTRIBUTING.md): how we work (stories, branches, PRs, merging)
 * [Architecture](docs/ARCHITECTURE.md): how the project is structured and the plan for the Go backend
+* [Frontend](frontend/README.md): running the web app, env variables, calling the API
+* [Backend](backend/README.md): running the API, database and migrations, endpoints
 
 ### Credits
 
