@@ -15,7 +15,8 @@ export function LandingPage() {
   const navigate = useNavigate();
   const { t } = useTranslation();
   // Auth is mocked for the POC: both actions go straight to the dashboard.
-  const enterApp = () => navigate(ROUTES.dashboard);
+  const goToRegister = () => navigate(ROUTES.register);
+  const goToLogin = () => navigate(ROUTES.login);
 
   return (
     <main className={styles.landing}>
@@ -44,10 +45,11 @@ export function LandingPage() {
             {t("landing.lead")}
           </p>
           <div className={styles.actions}>
-            <Button variant="primary" onClick={enterApp}>
+            <Button variant="primary" onClick={goToRegister}>
               {t("landing.register")} <Icon name="arrow" size={18} />
             </Button>
-            <Button variant="secondary" onClick={enterApp}>
+
+            <Button variant="secondary" onClick={goToLogin}>
               {t("landing.login")}
             </Button>
           </div>
