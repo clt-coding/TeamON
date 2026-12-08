@@ -4,14 +4,14 @@ import App from "./App";
 import { renderWithProviders } from "./test/renderWithProviders";
 
 describe("App routing", () => {
-  it("navigates from the landing page to the dashboard on 'Zaloguj się'", async () => {
-    // Regression: dashboard-page.tsx used to contain a copy of the landing page.
+  it("navigates from the landing page to the login page on 'Zaloguj się'", async () => {
     renderWithProviders(<App />);
+
     await userEvent.click(screen.getByRole("button", { name: "Zaloguj się" }));
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(
-      "Znajdź swój team.",
-    );
-    expect(screen.queryByRole("button", { name: "Zaloguj się" })).not.toBeInTheDocument();
+
+    expect(
+      screen.getByRole("heading", { name: "Witaj ponownie" }),
+    ).toBeInTheDocument();
   });
 
   it("opens my profile from the topbar chip", async () => {
