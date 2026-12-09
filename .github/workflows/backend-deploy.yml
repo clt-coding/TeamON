@@ -15,8 +15,8 @@ name: Backend deploy
 #   GCP_WIF_PROVIDER       projects/<number>/locations/global/workloadIdentityPools/github/providers/teamon
 #   GCP_DEPLOY_SA          service account this workflow acts as
 #   GCP_RUNTIME_SA         service account the API runs as
-#   CORS_ALLOWED_ORIGINS   frontend origins, e.g. https://teamon.pl,https://www.teamon.pl
-#   EMAIL_FROM             e.g. TeamON <noreply@teamon.pl>
+#   CORS_ALLOWED_ORIGINS   frontend origins, e.g. https://teamon.games,https://www.teamon.games
+#   EMAIL_FROM             e.g. TeamON <noreply@teamon.games>
 #   COOKIE_SAMESITE        optional, default lax; none while the frontend and API
 #                          are on different sites (e.g. *.workers.dev + *.run.app)
 # Secrets live in Google Secret Manager, not in GitHub: teamon-database-url,

@@ -99,7 +99,7 @@ In production, set `CORS_ALLOWED_ORIGINS` to the frontend's address. Where the f
 
 | Frontend / API | Example | `COOKIE_SAMESITE` |
 | --- | --- | --- |
-| same site | `teamon.pl` + `api.teamon.pl` | `lax` (default, safest) |
+| same site | `teamon.games` + `api.teamon.games` | `lax` (default, safest) |
 | different sites | `teamon.vercel.app` + `teamon-api.onrender.com` | `none` (forces `Secure`, HTTPS only) |
 
 Some browsers (Safari, Firefox with strict tracking protection) block cross-site cookies even with `SameSite=None`, so a custom domain with the API on a subdomain is the most reliable setup.
@@ -272,19 +272,19 @@ Then in GitHub (Settings → Secrets and variables → Actions → **Variables**
 
 | Variable               | Example                                         |
 | ---------------------- | ----------------------------------------------- |
-| `CORS_ALLOWED_ORIGINS` | `https://teamon.pl,https://www.teamon.pl`       |
-| `EMAIL_FROM`           | `TeamON <noreply@teamon.pl>` (domain verified in Resend) |
+| `CORS_ALLOWED_ORIGINS` | `https://teamon.games,https://www.teamon.games`       |
+| `EMAIL_FROM`           | `TeamON <noreply@teamon.games>` (domain verified in Resend) |
 | `COOKIE_SAMESITE`      | optional: `lax` (default) when the frontend and API share a domain; `none` while they're on different sites, e.g. `teamon.<account>.workers.dev` + `teamon-api-….run.app` |
 
 None of these are secret, so they're variables, not secrets. The first deploy starts with the next backend change on `main`, or by hand: Actions → Backend deploy → Run workflow (on `main`; other branches are refused by the identity condition above). The service's URL is in the run summary.
 
 ### Custom domain
 
-To serve the API as `api.teamon.pl` (same site as the frontend, so `COOKIE_SAMESITE=lax` works):
+To serve the API as `api.teamon.games` (same site as the frontend, so `COOKIE_SAMESITE=lax` works):
 
 ```bash
-gcloud domains verify teamon.pl   # once: proves you own the domain (Google Search Console)
-gcloud beta run domain-mappings create --service teamon-api --domain api.teamon.pl --region "$REGION"
+gcloud domains verify teamon.games   # once: proves you own the domain (Google Search Console)
+gcloud beta run domain-mappings create --service teamon-api --domain api.teamon.games --region "$REGION"
 ```
 
 Then add the DNS record it prints (`CNAME api → ghs.googlehosted.com.`). If the domain's DNS is on Cloudflare, set that record to **DNS only** (grey cloud), or Google can't issue the certificate. HTTPS starts working within about 15 minutes.

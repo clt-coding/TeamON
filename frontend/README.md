@@ -33,7 +33,7 @@ Vite reads `.env.local` (ignored by git) for `dev`, `build` and the tests. Only 
 | -------------- | ----------------------- | ----------------------------------------------------------- |
 | `VITE_API_URL` | `http://localhost:8080` | backend base URL, without `/api/v1` and without a trailing `/` |
 
-Values are fixed at build time, so for a deploy set `VITE_API_URL` in the hosting's settings (e.g. Vercel → Environment Variables) before building.
+Values are fixed at build time, so for a deploy `VITE_API_URL` is a Cloudflare **build** variable (see [Deploy](#deploy-cloudflare-workers)); after changing it, rebuild the frontend.
 
 ## Calling the API
 
