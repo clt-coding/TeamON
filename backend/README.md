@@ -73,6 +73,7 @@ Never edit a migration that is already on `main`: it has been applied and won't 
 | POST   | `/api/v1/auth/refresh`      | refresh cookie| new access token + rotated refresh cookie                         |
 | POST   | `/api/v1/auth/logout`       | refresh cookie| ends the session, clears the cookie; `204`                        |
 | GET    | `/api/v1/me`                | access token  | the signed-in user                                                |
+| GET    | `/api/v1/me/profile`        | access token* | the signed-in player's profile (with Discord); see below          |
 
 ### Sign-in / sign-up flow (email first)
 
@@ -86,6 +87,26 @@ Never edit a migration that is already on `main`: it has been applied and won't 
 Endpoints that need a fully registered user must use `middleware.RequireRegistration` (it returns `403 registration_incomplete`).
 
 Limits: one code per minute and 5 per hour per email, 20 per hour per IP (`TRUST_PROXY=true` behind a proxy). If the email can't be sent (e.g. Resend is down or rejects the address), the API returns `503 email_not_sent`, logs the provider's answer, and the failed attempt doesn't count towards the limits, so the user can retry right away. Errors look like `{"error": "invalid or expired code", "code": "invalid_code"}`; the frontend should branch on `code`.
+
+### `GET /api/v1/me/profile`
+
+\* Needs a finished registration: otherwise `403 {"code":"registration_incomplete"}`. No/invalid token: `401`.
+
+Always `200`. The body is `{"profile": {...}}`, or **`{"profile": null}` when the player has never saved a profile**: the frontend should then show an empty profile form.
+
+```json
+{
+  "profile": {
+    "userId": "5f0c…", "username": "nyxie", "discord": "nyxie", "riotId": "Nyx#EUW", "countryCode": "PL",
+    "rank": "GOLD", "rankDivision": 2, "positions": ["MID", "TOP"], "languages": ["PL", "EN"],
+    "gender": "UNSPECIFIED", "age": 21, "yearsPlaying": 3, "voiceChat": "ANY", "playStyle": "CASUAL",
+    "bio": null, "favoriteChampions": [], "interests": [],
+    "createdAt": "2026-12-09T14:00:00Z", "updatedAt": "2026-12-09T14:00:00Z"
+  }
+}
+```
+
+Lists are always `[]`, never `null`. Optional fields (`discord`, `riotId`, `countryCode`, `rank`, `rankDivision`, `age`, `yearsPlaying`, `bio`) can be `null`. `positions` is ordered: the first one is the main role. `discord` is returned here because it's the owner's own profile; other endpoints must not return it.
 
 ### Calling the API from the frontend (CORS)
 

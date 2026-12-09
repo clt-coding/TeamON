@@ -21,14 +21,19 @@ type okPinger struct{}
 
 func (okPinger) Ping(context.Context) error { return nil }
 
-// tokens accepts only "good" as an access token.
+// tokens accepts "good" (registration not finished) and "registered" as
+// access tokens.
 type tokens struct{}
 
 func (tokens) Parse(token string) (*jwt.Claims, error) {
-	if token != "good" {
+	if token != "good" && token != "registered" {
 		return nil, jwt.ErrInvalidToken
 	}
-	return &jwt.Claims{SessionID: "s", RegisteredClaims: gojwt.RegisteredClaims{Subject: "u"}}, nil
+	return &jwt.Claims{
+		SessionID:            "s",
+		RegistrationComplete: token == "registered",
+		RegisteredClaims:     gojwt.RegisteredClaims{Subject: "u"},
+	}, nil
 }
 
 // authStub answers every call with a fixed user, so each route returns its
@@ -54,6 +59,13 @@ func (authStub) Refresh(context.Context, string) (*service.AuthResult, error) {
 func (authStub) Logout(context.Context, string) error             { return nil }
 func (authStub) Me(context.Context, string) (*domain.User, error) { return stubUser, nil }
 
+// profileStub returns an empty profile.
+type profileStub struct{}
+
+func (profileStub) GetOwn(context.Context, string) (*domain.Profile, error) {
+	return &domain.Profile{UserID: "u"}, nil
+}
+
 func TestRoutes(t *testing.T) {
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	srv := httptest.NewServer(New(Deps{
@@ -61,6 +73,7 @@ func TestRoutes(t *testing.T) {
 		CORSOrigins: []string{"http://localhost:5173"},
 		DB:          okPinger{},
 		Auth:        handler.NewAuth(authStub{}, handler.AuthOptions{}, log),
+		Profile:     handler.NewProfile(profileStub{}, log),
 		Tokens:      tokens{},
 	}))
 	defer srv.Close()
@@ -87,6 +100,11 @@ func TestRoutes(t *testing.T) {
 		{http.MethodPost, "/api/v1/auth/register", "good", http.StatusOK},
 		{http.MethodGet, "/api/v1/me", "", http.StatusUnauthorized},
 		{http.MethodGet, "/api/v1/me", "good", http.StatusOK},
+
+		// The profile also needs a finished registration.
+		{http.MethodGet, "/api/v1/me/profile", "", http.StatusUnauthorized},
+		{http.MethodGet, "/api/v1/me/profile", "good", http.StatusForbidden},
+		{http.MethodGet, "/api/v1/me/profile", "registered", http.StatusOK},
 
 		{http.MethodGet, "/api/v1/unknown", "", http.StatusNotFound},
 		{http.MethodGet, "/health", "", http.StatusNotFound},
