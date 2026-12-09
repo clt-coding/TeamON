@@ -3,17 +3,17 @@ import { createRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router";
 import App from "./App";
 import { AppProvider } from "./context/AppContext";
-import { MockAuthProvider } from "./context/MockAuthProvider";
+import { AuthProvider } from "./context/AuthContext";
 import "./styles/global.css";
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <AppProvider>
-      <MockAuthProvider>
+      <AuthProvider>
         <BrowserRouter>
           <App />
         </BrowserRouter>
-      </MockAuthProvider>
+      </AuthProvider>
     </AppProvider>
   </StrictMode>
 );
