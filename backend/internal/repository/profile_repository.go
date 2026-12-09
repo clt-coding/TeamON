@@ -17,7 +17,6 @@ func NewProfileRepository(db DBTX) *ProfileRepository {
 	return &ProfileRepository{db: db}
 }
 
-
 const profileColumns = `
 	p.user_id::text, u.username, p.discord_tag, p.riot_id, p.country_code,
 	p.rank_tier::text, p.rank_division, p.preferred_roles::text[], p.languages,
