@@ -11,7 +11,7 @@ TeamON/
 ├── .github/
 │   ├── actions/setup-frontend/   # shared CI setup step (Node + npm ci)
 │   ├── actions/setup-backend/    # shared CI setup step (Go + go mod download)
-│   └── workflows/                # frontend-* and backend-* lint, tests, build
+│   └── workflows/                # frontend-* and backend-* lint, tests, build; backend migrate + deploy
 ├── docs/                         # project documentation
 ├── frontend/                     # React web app
 └── backend/                      # Go API + Supabase migrations
@@ -162,7 +162,10 @@ Same pattern as the frontend: each workflow runs only on changes to `backend/**`
 | `backend-lint.yml`  | `go mod tidy -diff`, golangci-lint (pinned version)                                            |
 | `backend-tests.yml` | applies all migrations to Postgres 17, then `go test -race` (including the repository tests) with coverage in the job summary |
 | `backend-build.yml` | `go vet`, `go build ./cmd/api`                                                                 |
-| `backend-migrate.yml` | on push to `main` touching `backend/supabase/migrations/**`: checks the migrations on a clean Postgres, then `supabase db push` to the Supabase project (`production` environment; setup in [backend/README.md](../backend/README.md)) |
+| `backend-migrate.yml` | called by `backend-deploy.yml` (or run by hand): checks the migrations on a clean Postgres, then `supabase db push` to the Supabase project (`production` environment; setup in [backend/README.md](../backend/README.md)) |
+| `backend-deploy.yml` | on push to `main` touching `backend/**`: runs `backend-migrate.yml`, then builds `backend/Dockerfile`, pushes it to Artifact Registry, deploys it to Cloud Run and checks `/api/v1/health`. Signs in to Google with Workload Identity Federation (no stored keys); setup in [backend/README.md](../backend/README.md#deploy-google-cloud-run) |
+
+The frontend is deployed by Cloudflare Workers Builds (configured in the Cloudflare dashboard, not a GitHub workflow): every push to `main` is built and deployed, other branches get preview URLs. Settings: [frontend/README.md](../frontend/README.md#deploy-cloudflare-workers).
 
 ### Connecting the frontend
 
@@ -182,7 +185,6 @@ Next:
 
 | Decision            | Notes                                                         |
 | ------------------- | ------------------------------------------------------------- |
-| Hosting / deploy    | for both frontend and backend                                 |
 | Real-time "online"  | the `online` flag needs presence tracking or should be dropped (the schema has `sessions.last_used_at`, enough for "active recently") |
 
 When one of these is decided, update this document in the same PR.
@@ -194,3 +196,4 @@ When one of these is decided, update this document in the same PR.
 | Go HTTP framework | standard library `net/http` (Go 1.22+ method/path patterns)              |
 | Database          | PostgreSQL on Supabase, `pgx` pool; migrations in `backend/supabase/migrations`, applied with `supabase db push` |
 | Auth              | email OTP + passkeys (WebAuthn) + optional password (argon2id)         |
+| Hosting           | frontend: Cloudflare Workers (static assets); backend: Google Cloud Run (`europe-west1`, scales to zero), image in Artifact Registry, secrets in Secret Manager. Target domains: frontend on the main domain, API on `api.` of the same domain, so the refresh cookie stays same-site |
