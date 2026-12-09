@@ -1,7 +1,6 @@
 export const ROUTES = {
   home: "/",
-  register: "/register",
-  login: "/login",
+  auth: "/auth",
   dashboard: "/dashboard",
   profile: "/profile/:username",
   myProfile: "/profile/me",

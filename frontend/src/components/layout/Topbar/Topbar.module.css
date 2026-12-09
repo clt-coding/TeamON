@@ -113,3 +113,17 @@
     height: 34px;
   }
 }
+.logout {
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: none;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.logout:hover {
+  color: var(--white);
+  border-color: var(--purple);
+}

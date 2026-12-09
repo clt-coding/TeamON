@@ -14,9 +14,8 @@ import styles from "./LandingPage.module.css";
 export function LandingPage() {
   const navigate = useNavigate();
   const { t } = useTranslation();
-  // Auth is mocked for the POC: both actions go straight to the dashboard.
-  const goToRegister = () => navigate(ROUTES.register);
-  const goToLogin = () => navigate(ROUTES.login);
+  // One entry point: the auth page signs in or creates an account.
+  const getStarted = () => navigate(ROUTES.auth);
 
   return (
     <main className={styles.landing}>
@@ -45,12 +44,8 @@ export function LandingPage() {
             {t("landing.lead")}
           </p>
           <div className={styles.actions}>
-            <Button variant="primary" onClick={goToRegister}>
-              {t("landing.register")} <Icon name="arrow" size={18} />
-            </Button>
-
-            <Button variant="secondary" onClick={goToLogin}>
-              {t("landing.login")}
+            <Button variant="primary" onClick={getStarted}>
+              {t("landing.getStarted")} <Icon name="arrow" size={18} />
             </Button>
           </div>
           <SocialProof avatars={players.slice(1, 4)} count="4 800+" />
