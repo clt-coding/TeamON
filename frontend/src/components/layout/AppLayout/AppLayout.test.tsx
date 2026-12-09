@@ -1,18 +1,9 @@
 import { act, screen } from "@testing-library/react";
 import { Route, Routes } from "react-router";
-import { useEffect } from "react";
-import { useAuth } from "../../../context/AuthContext";
 import type { User } from "../../../lib/api";
 import { renderWithProviders } from "../../../test/renderWithProviders";
+import { SignIn } from "../../../test/SignIn";
 import { AppLayout } from "./AppLayout";
-
-function SignIn({ user }: { user: User }) {
-  const { signIn } = useAuth();
-  useEffect(() => {
-    signIn({ accessToken: "t", accessTokenExpiresAt: "", user });
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  return null;
-}
 
 describe("AppLayout", () => {
   it("renders the topbar and the routed child page", () => {

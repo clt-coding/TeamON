@@ -1,0 +1,46 @@
+import type { PlayerProfile, User } from "../lib/api";
+import { jsonResponse, mockFetch } from "../lib/api/testUtils";
+
+export const testUser: User = {
+  id: "u1",
+  email: "nyxie@example.com",
+  username: "kasia_top",
+  role: "PLAYER",
+  emailVerified: true,
+  registrationComplete: true,
+  createdAt: "2026-12-01T00:00:00Z",
+};
+
+export const testProfile: PlayerProfile = {
+  userId: "u1",
+  username: "kasia_top",
+  discord: "kasia",
+  riotId: null,
+  countryCode: "PL",
+  rank: "GOLD",
+  rankDivision: 2,
+  positions: ["TOP", "MID"],
+  languages: ["PL", "EN"],
+  gender: "FEMALE",
+  age: 21,
+  yearsPlaying: 3,
+  voiceChat: "VOICE",
+  playStyle: "CASUAL",
+  bio: "Toplanerka z Gdańska.",
+  favoriteChampions: [],
+  interests: ["Muzyka"],
+  createdAt: "2026-12-01T00:00:00Z",
+  updatedAt: "2026-12-01T00:00:00Z",
+};
+
+/**
+ * Answers the session restore (refresh) and the profile load, for rendering
+ * with `restoreSession: true`: the page then sees "loading" before "signedIn",
+ * like the app does on a reload.
+ */
+export function mockSession(profile: PlayerProfile | null = testProfile, user: User = testUser) {
+  return mockFetch(
+    jsonResponse(200, { accessToken: "t", accessTokenExpiresAt: "2026-12-09T12:00:00Z", user }),
+    jsonResponse(200, { profile }),
+  );
+}

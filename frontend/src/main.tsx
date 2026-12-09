@@ -4,15 +4,18 @@ import { BrowserRouter } from "react-router";
 import App from "./App";
 import { AppProvider } from "./context/AppContext";
 import { AuthProvider } from "./context/AuthContext";
+import { MyProfileProvider } from "./context/MyProfileContext";
 import "./styles/global.css";
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <AppProvider>
       <AuthProvider>
-        <BrowserRouter>
-          <App />
-        </BrowserRouter>
+        <MyProfileProvider>
+          <BrowserRouter>
+            <App />
+          </BrowserRouter>
+        </MyProfileProvider>
       </AuthProvider>
     </AppProvider>
   </StrictMode>

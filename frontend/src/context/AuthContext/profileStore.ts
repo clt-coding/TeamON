@@ -1,5 +1,5 @@
 /** Player fields of the registration form. */
-export interface PlayerProfile {
+export interface RegistrationProfile {
   discordTag: string;
   age: number;
   /** ISO country code, e.g. "PL". */
@@ -13,7 +13,7 @@ export interface PlayerProfile {
 // calls once it exists; nothing else needs to change.
 const key = (userId: string) => `teamon.profile.${userId}`;
 
-export async function saveProfile(userId: string, profile: PlayerProfile): Promise<void> {
+export async function saveProfile(userId: string, profile: RegistrationProfile): Promise<void> {
   try {
     localStorage.setItem(key(userId), JSON.stringify(profile));
   } catch {
@@ -21,10 +21,10 @@ export async function saveProfile(userId: string, profile: PlayerProfile): Promi
   }
 }
 
-export function loadProfile(userId: string): PlayerProfile | null {
+export function loadProfile(userId: string): RegistrationProfile | null {
   try {
     const raw = localStorage.getItem(key(userId));
-    return raw ? (JSON.parse(raw) as PlayerProfile) : null;
+    return raw ? (JSON.parse(raw) as RegistrationProfile) : null;
   } catch {
     return null;
   }

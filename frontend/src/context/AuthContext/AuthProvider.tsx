@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { logout, refresh, register } from "../../lib/api";
 import type { AuthResponse, RegisterInput, User } from "../../lib/api";
 import { AuthContext, type AuthStatus } from "./context";
-import { loadProfile, saveProfile, type PlayerProfile } from "./profileStore";
+import { loadProfile, saveProfile, type RegistrationProfile } from "./profileStore";
 
 // Refresh tokens are single-use, so two parallel refresh() calls (React
 // StrictMode mounts effects twice) would sign the user out. Share one call.
@@ -29,7 +29,7 @@ export function AuthProvider({
 }) {
   const [status, setStatus] = useState<AuthStatus>(restore ? "loading" : "signedOut");
   const [user, setUser] = useState<User | null>(null);
-  const [profile, setProfile] = useState<PlayerProfile | null>(null);
+  const [profile, setProfile] = useState<RegistrationProfile | null>(null);
 
   function setSignedIn(next: User) {
     setUser(next);
@@ -57,7 +57,7 @@ export function AuthProvider({
 
   const signIn = (res: AuthResponse) => setSignedIn(res.user);
 
-  async function completeRegistration(input: RegisterInput, playerProfile: PlayerProfile) {
+  async function completeRegistration(input: RegisterInput, playerProfile: RegistrationProfile) {
     const res = await register(input);
     await saveProfile(res.user.id, playerProfile);
     setSignedIn(res.user);

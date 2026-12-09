@@ -13,18 +13,86 @@
   letter-spacing: 0.13em;
   cursor: pointer;
 }
-.grid {
-  display: grid;
-  grid-template-columns: 1.2fr 0.8fr;
-  margin: 35px 0 60px;
-  gap: 12px;
+.page > section + section {
+  margin-top: 12px;
 }
-.bioPanel {
-  grid-row: span 2;
-  min-height: 300px;
+.page > section:nth-of-type(2) {
+  margin-top: 32px;
+}
+.page > section:last-of-type {
+  margin-top: 40px;
+}
+.facts {
   display: flex;
-  flex-direction: column;
-  justify-content: center;
+  flex-wrap: wrap;
+  gap: 10px 36px;
+  margin: 0 0 18px;
+}
+.facts div {
+  display: grid;
+  gap: 4px;
+}
+.facts dt,
+.label,
+.stats span {
+  color: #716d79;
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.facts dd {
+  margin: 0;
+  font-size: 13px;
+}
+.label {
+  margin: 16px 0 8px;
+}
+.stats {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr 1fr;
+  border-top: 1px solid #302f37;
+}
+.stats > div {
+  display: grid;
+  align-content: start;
+  gap: 10px;
+  padding: 16px 16px 4px 0;
+}
+.stats > div + div {
+  padding-left: 16px;
+  border-left: 1px solid #302f37;
+}
+.stats strong {
+  font-size: 13px;
+}
+.roles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.roles li {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+}
+.roleIcon {
+  width: 26px;
+  height: 26px;
+}
+.rank {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.rank img {
+  width: 34px;
+  height: 34px;
+  object-fit: contain;
 }
 .tags {
   display: flex;
@@ -40,49 +108,21 @@
   border-color: var(--line);
   color: var(--muted-strong);
 }
-.gameRow {
-  display: flex;
-  align-items: center;
-  margin-top: 23px;
-}
-.gameRow > div {
-  width: 47px;
-  height: 47px;
-  display: grid;
-  place-items: center;
-  border-radius: 5px;
-  background: var(--purple-tint-strong);
-  color: var(--purple-light);
-  font-size: 11px;
-  font-weight: 700;
-}
-.gameRow p {
-  display: grid;
-  margin: 0 0 0 12px;
-}
-.gameRow strong {
-  color: var(--white);
-  font-size: 11px;
-}
-.gameRow small {
-  margin-top: 5px;
-  font-size: 8px;
-}
-.gameRow > b {
-  margin-left: auto;
-  color: var(--muted-dim);
-  font-size: 10px;
-}
-
 @media (max-width: 740px) {
   .page {
     width: calc(100% - 36px);
     padding-top: 25px;
   }
-  .grid {
+  .stats {
     grid-template-columns: 1fr;
   }
-  .bioPanel {
-    min-height: 260px;
+  .stats > div + div {
+    padding-left: 0;
+    border-left: 0;
+    border-top: 1px solid #302f37;
   }
+}
+.loading {
+  color: var(--muted);
+  font-size: 13px;
 }

@@ -1,5 +1,6 @@
 import { Link, useNavigate } from "react-router";
 import { useAuth } from "../../../context/AuthContext";
+import { useMyProfile } from "../../../context/MyProfileContext";
 import { Icon } from "../../ui/Icon";
 import { LanguageToggle } from "../../ui/LanguageToggle";
 import { Logo } from "../../ui/Logo";
@@ -14,6 +15,8 @@ export function Topbar() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { user, signOut } = useAuth();
+  // Signed out (the POC demo) the chip still shows the mock player.
+  const me = useMyProfile().player ?? currentUser;
 
   async function handleSignOut() {
     await signOut();
@@ -34,12 +37,12 @@ export function Topbar() {
         <Link
           to={ROUTES.myProfile}
           className={styles.profileChip}
-          aria-label={t("topbar.myProfile", { name: currentUser.username })}
+          aria-label={t("topbar.myProfile", { name: me.username })}
         >
-          <img src={currentUser.image} alt="" />
+          <img src={me.image} alt="" />
           <span>
             <small>{t("topbar.loggedInAs")}</small>
-            {currentUser.username}
+            {me.username}
           </span>
           <Icon name="chevron" size={16} />
         </Link>
