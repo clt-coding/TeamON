@@ -50,3 +50,50 @@ export type AuthErrorCode =
   | "not_found"
   | "internal_error"
   | "network_error";
+
+export type LolRank =
+  | "IRON"
+  | "BRONZE"
+  | "SILVER"
+  | "GOLD"
+  | "PLATINUM"
+  | "EMERALD"
+  | "DIAMOND"
+  | "MASTER"
+  | "GRANDMASTER"
+  | "CHALLENGER";
+export type LolPosition = "TOP" | "JUNGLE" | "MID" | "BOT" | "SUPPORT";
+export type Gender = "FEMALE" | "MALE" | "OTHER" | "UNSPECIFIED";
+export type VoiceChatPref = "VOICE" | "TEXT_ONLY" | "ANY";
+export type PlayStyle = "TOURNAMENT" | "RANKED_DUO" | "TRYHARD" | "CASUAL";
+
+/** The signed-in player's own profile (GET /api/v1/me/profile). */
+export interface PlayerProfile {
+  userId: string;
+  username: string | null;
+  /** Private: only in the owner's own profile. */
+  discord: string | null;
+  /** "GameName#TAG". */
+  riotId: string | null;
+  /** ISO 3166-1 alpha-2, e.g. "PL". */
+  countryCode: string | null;
+  rank: LolRank | null;
+  /** 1-4 for IRON..DIAMOND, null for MASTER+ and unranked. */
+  rankDivision: number | null;
+  /** Ordered: the first one is the main role. */
+  positions: LolPosition[];
+  /** ISO 639-1, uppercase, e.g. ["PL", "EN"]. */
+  languages: string[];
+  gender: Gender;
+  age: number | null;
+  yearsPlaying: number | null;
+  voiceChat: VoiceChatPref;
+  playStyle: PlayStyle;
+  bio: string | null;
+  favoriteChampions: string[];
+  interests: string[];
+  /** ISO 8601. */
+  createdAt: string;
+  /** ISO 8601. */
+  updatedAt: string;
+}

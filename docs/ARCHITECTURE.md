@@ -39,16 +39,16 @@ frontend/src/
 
 **Routes:**
 
-| Path                  | Page          | What it shows                              |
-| --------------------- | ------------- | ------------------------------------------ |
-| `/`                   | LandingPage   | marketing / intro page                     |
-| `/dashboard`          | DashboardPage | player listings with filters and sorting   |
-| `/profile/:username`  | ProfilePage   | a player's profile and their open listings |
-| `/profile/me`         | ProfilePage   | the logged-in user's own profile           |
+| Path                 | Page          | What it shows                              |
+| -------------------- | ------------- | ------------------------------------------ |
+| `/`                  | LandingPage   | marketing / intro page                     |
+| `/dashboard`         | DashboardPage | player listings with filters and sorting   |
+| `/profile/:username` | ProfilePage   | a player's profile and their open listings |
+| `/profile/me`        | ProfilePage   | the logged-in user's own profile           |
 
 ### Where the data comes from today
 
-The pages don't call the backend yet. The API client for the existing auth endpoints is ready in `frontend/src/lib/api` (see [Connecting the frontend](#connecting-the-frontend)), but there are no sign-in screens using it, and the backend has no player or listing endpoints yet. All page data is hard-coded in `frontend/src/data/players.mock.ts`:
+The pages don't call the backend yet. The API client for the existing auth endpoints is ready in `frontend/src/lib/api` (see [Connecting the frontend](#connecting-the-frontend)), but there are no sign-in screens using it, and the backend has only one profile endpoint so far (`GET /api/v1/me/profile`) and no listing endpoints. All page data is hard-coded in `frontend/src/data/players.mock.ts`:
 
 - `players`: the list shown on the dashboard and landing page
 - `currentUser`: a fake logged-in user (just `players[0]`)
@@ -64,7 +64,7 @@ Static reference data lives in `frontend/src/data/` and can stay on the frontend
 
 **Stack:** Go, standard library `net/http` (Go 1.22+ routing), PostgreSQL on **Supabase** via a `pgx` connection pool, migrations with the Supabase CLI, [Air](https://github.com/air-verse/air) for live reload. How to run it locally: [backend/README.md](../backend/README.md).
 
-**Current state:** server skeleton with config, logging, graceful shutdown and `GET /api/v1/health` (pings the database). The first migration (`backend/supabase/migrations/*_init_schema.sql`) creates the full schema: auth (`users`, `otp_codes`, `passkey_credentials`, `webauthn_ceremonies`, `sessions`) and the domain (`player_profiles`, `listings`, `applications`, `chat_messages`). Auth endpoints are done (email code sign-in/sign-up, registration form, password sign-in with lockout, refresh, logout, `/me`; see [backend/README.md](../backend/README.md#endpoints)); the second migration makes `users.username` optional until the registration form is submitted. No listing/profile endpoints yet.
+**Current state:** server skeleton with config, logging, graceful shutdown and `GET /api/v1/health` (pings the database). The first migration (`backend/supabase/migrations/*_init_schema.sql`) creates the full schema: auth (`users`, `otp_codes`, `passkey_credentials`, `webauthn_ceremonies`, `sessions`) and the domain (`player_profiles`, `listings`, `applications`, `chat_messages`). Auth endpoints are done (email code sign-in/sign-up, registration form, password sign-in with lockout, refresh, logout, `/me`; see [backend/README.md](../backend/README.md#endpoints)); the second migration makes `users.username` optional until the registration form is submitted. Profiles: `GET /api/v1/me/profile` returns the signed-in player's own profile (with their Discord tag), or `{"profile": null}` when they haven't saved one yet. Saving a profile, other players' profiles and listings aren't done yet.
 
 **Auth:** by **email one-time code**, **passkey** (WebAuthn) or an optional **password**. The password is never stored in plain text, only as an argon2id hash (bcrypt also accepted); OTP codes and session tokens are stored only as hashes. Password sign-in locks the account for a while after too many failed attempts (`users.failed_login_attempts`, `users.locked_until`), and "forgot password" uses an email code (`RESET_PASSWORD`).
 
@@ -157,21 +157,18 @@ backend/
 
 Same pattern as the frontend: each workflow runs only on changes to `backend/**` (plus its own file and `.github/actions/setup-backend/**`), and they share the `setup-backend` action.
 
-| Workflow            | What it runs                                                                                   |
-| ------------------- | ---------------------------------------------------------------------------------------------- |
-| `backend-lint.yml`  | `go mod tidy -diff`, golangci-lint (pinned version)                                            |
-| `backend-tests.yml` | applies all migrations to Postgres 17, then `go test -race` (including the repository tests) with coverage in the job summary |
-| `backend-build.yml` | `go vet`, `go build ./cmd/api`                                                                 |
-| `backend-migrate.yml` | called by `backend-deploy.yml` (or run by hand): checks the migrations on a clean Postgres, then `supabase db push` to the Supabase project (`production` environment; setup in [backend/README.md](../backend/README.md)) |
-| `backend-deploy.yml` | on push to `main` touching `backend/**`: runs `backend-migrate.yml`, then builds `backend/Dockerfile`, pushes it to Artifact Registry, deploys it to Cloud Run and checks `/api/v1/health`. Signs in to Google with Workload Identity Federation (no stored keys); setup in [backend/README.md](../backend/README.md#deploy-google-cloud-run) |
-
-The frontend is deployed by Cloudflare Workers Builds (configured in the Cloudflare dashboard, not a GitHub workflow): every push to `main` is built and deployed, other branches get preview URLs. Settings: [frontend/README.md](../frontend/README.md#deploy-cloudflare-workers).
+| Workflow              | What it runs                                                                                                                                                                                                                           |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `backend-lint.yml`    | `go mod tidy -diff`, golangci-lint (pinned version)                                                                                                                                                                                    |
+| `backend-tests.yml`   | applies all migrations to Postgres 17, then `go test -race` (including the repository tests) with coverage in the job summary                                                                                                          |
+| `backend-build.yml`   | `go vet`, `go build ./cmd/api`                                                                                                                                                                                                         |
+| `backend-migrate.yml` | on push to `main` touching `backend/supabase/migrations/**`: checks the migrations on a clean Postgres, then `supabase db push` to the Supabase project (`production` environment; setup in [backend/README.md](../backend/README.md)) |
 
 ### Connecting the frontend
 
 Done:
 
-- **API client** in `frontend/src/lib/api/`: `apiCall` in `client.ts` and one module per resource (`auth.ts`, `health.ts`; next e.g. `listings.ts`), all exported from `index.ts`. Usage: [frontend/README.md](../frontend/README.md#calling-the-api).
+- **API client** in `frontend/src/lib/api/`: `apiCall` in `client.ts` and one module per resource (`auth.ts`, `health.ts`, `profile.ts`; next e.g. `listings.ts`), all exported from `index.ts`. Usage: [frontend/README.md](../frontend/README.md#calling-the-api).
 - **API address** from the Vite env variable `VITE_API_URL` (default `http://localhost:8080`; `frontend/.env.example`). It is built into the bundle, so it is set in the hosting's settings at build time.
 - **Tokens:** the access token is kept only in memory (not `localStorage`, which any injected script could read). The refresh token is an httpOnly cookie the frontend never sees. `refresh()` on app start restores the session, and `apiCall` refreshes an expired access token by itself.
 
@@ -183,17 +180,17 @@ Next:
 
 ## Decisions still open
 
-| Decision            | Notes                                                         |
-| ------------------- | ------------------------------------------------------------- |
-| Real-time "online"  | the `online` flag needs presence tracking or should be dropped (the schema has `sessions.last_used_at`, enough for "active recently") |
+| Decision           | Notes                                                                                                                                 |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------- |
+| Hosting / deploy   | for both frontend and backend                                                                                                         |
+| Real-time "online" | the `online` flag needs presence tracking or should be dropped (the schema has `sessions.last_used_at`, enough for "active recently") |
 
 When one of these is decided, update this document in the same PR.
 
 ### Decided
 
-| Decision          | Choice                                                                   |
-| ----------------- | ------------------------------------------------------------------------ |
-| Go HTTP framework | standard library `net/http` (Go 1.22+ method/path patterns)              |
+| Decision          | Choice                                                                                                           |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------- |
+| Go HTTP framework | standard library `net/http` (Go 1.22+ method/path patterns)                                                      |
 | Database          | PostgreSQL on Supabase, `pgx` pool; migrations in `backend/supabase/migrations`, applied with `supabase db push` |
-| Auth              | email OTP + passkeys (WebAuthn) + optional password (argon2id)         |
-| Hosting           | frontend: Cloudflare Workers (static assets); backend: Google Cloud Run (`europe-west1`, scales to zero), image in Artifact Registry, secrets in Secret Manager. Target domains: frontend on the main domain, API on `api.` of the same domain, so the refresh cookie stays same-site |
+| Auth              | email OTP + passkeys (WebAuthn) + optional password (argon2id)                                                   |

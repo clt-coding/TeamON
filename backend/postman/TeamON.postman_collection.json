@@ -408,6 +408,36 @@
           ]
         },
         {
+          "name": "Profile - no token",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/me/profile",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "me",
+                "profile"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 401\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"error code is unauthorized\", () => pm.expect(pm.response.json().code).to.eql(\"unauthorized\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
           "name": "Register - no token",
           "request": {
             "method": "POST",
@@ -747,9 +777,11 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "const code = pm.environment.get(\"otp_code\");",
+                  "// pm.variables finds otp_code in any scope (environment, collection, globals).",
+                  "const code = String(pm.variables.get(\"otp_code\") || \"\").trim();",
                   "if (!code) {",
-                  "    throw new Error(\"Set the otp_code environment variable to the code from the email / server log first.\");",
+                  "    throw new Error(\"otp_code is empty. Check that the TeamON local environment is selected (top right), paste the code into the CURRENT value of otp_code and save (Ctrl+S). \" +",
+                  "        \"'Request code' (folder 02) clears it, so run folder 03 on its own, not the whole collection.\");",
                   "}",
                   "pm.environment.set(\"wrong_code\", code === \"000000\" ? \"111111\" : \"000000\");"
                 ]
@@ -927,6 +959,41 @@
                   "    pm.expect(u.email).to.eql(pm.environment.get(\"email\"));",
                   "    pm.expect(u.emailVerified).to.be.true;",
                   "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Profile - before registration",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/me/profile",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "me",
+                "profile"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 403\", () => pm.response.to.have.status(403));",
+                  "pm.test(\"error code is registration_incomplete\", () => pm.expect(pm.response.json().code).to.eql(\"registration_incomplete\"));"
                 ]
               }
             }
@@ -1295,6 +1362,45 @@
                   "    const u = pm.response.json().user;",
                   "    pm.expect(u.registrationComplete).to.be.true;",
                   "    pm.expect(u.username).to.eql(pm.environment.get(\"username\"));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Profile - registered, no profile yet",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/me/profile",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "me",
+                "profile"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"profile is null (frontend shows an empty form)\", () => {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body).to.have.property(\"profile\");",
+                  "    pm.expect(body.profile).to.be.null;",
                   "});"
                 ]
               }

@@ -14,6 +14,7 @@ type Deps struct {
 	CORSOrigins []string       // browser origins allowed to call the API
 	DB          handler.Pinger // usually a *pgxpool.Pool
 	Auth        *handler.Auth
+	Profile     *handler.Profile
 	Tokens      middleware.TokenParser
 }
 
@@ -35,6 +36,9 @@ func New(d Deps) http.Handler {
 	// that needs a user should use signedIn + middleware.RequireRegistration.
 	mux.Handle("POST /api/v1/auth/register", signedIn(http.HandlerFunc(d.Auth.Register)))
 	mux.Handle("GET /api/v1/me", signedIn(http.HandlerFunc(d.Auth.Me)))
+
+	// Player profiles (signed in AND registration finished).
+	mux.Handle("GET /api/v1/me/profile", signedIn(middleware.RequireRegistration(http.HandlerFunc(d.Profile.GetMine))))
 
 	return middleware.Logger(d.Log)(middleware.CORS(d.CORSOrigins)(mux))
 }
