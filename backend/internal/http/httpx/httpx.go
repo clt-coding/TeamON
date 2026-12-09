@@ -18,9 +18,11 @@ func WriteJSON(w http.ResponseWriter, status int, v any) {
 // ErrorBody is the body of every error response, e.g.
 // {"error": "invalid or expired code", "code": "invalid_code"}.
 // "code" is stable for the frontend; "error" is a human-readable message.
+// "field" names the invalid request field, for code "invalid_field".
 type ErrorBody struct {
 	Error string `json:"error"`
 	Code  string `json:"code"`
+	Field string `json:"field,omitempty"`
 }
 
 func WriteError(w http.ResponseWriter, status int, code, message string) {

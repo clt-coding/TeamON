@@ -27,6 +27,7 @@ export function fetchCall(fn: ReturnType<typeof mockFetch>, n = 0) {
     method: init.method,
     headers: init.headers as Record<string, string>,
     body: typeof init.body === "string" ? JSON.parse(init.body) : undefined,
+    form: init.body instanceof FormData ? init.body : undefined,
     credentials: init.credentials,
   };
 }
