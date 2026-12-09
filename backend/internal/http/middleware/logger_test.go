@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 )
 
 func newTestLogger() (*slog.Logger, *bytes.Buffer) {
@@ -82,5 +83,23 @@ func TestLoggerPassesBodyThrough(t *testing.T) {
 
 	if rec.Body.String() != "body" || rec.Header().Get("X-Test") != "yes" {
 		t.Errorf("got body %q, header %q", rec.Body.String(), rec.Header().Get("X-Test"))
+	}
+}
+
+func TestLoggerKeepsResponseController(t *testing.T) {
+	log, _ := newTestLogger()
+	var deadlineErr error
+	srv := httptest.NewServer(Logger(log)(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		deadlineErr = http.NewResponseController(w).SetReadDeadline(time.Now().Add(time.Minute))
+	})))
+	defer srv.Close()
+
+	resp, err := http.Get(srv.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if deadlineErr != nil {
+		t.Errorf("SetReadDeadline() through the logger: %v", deadlineErr)
 	}
 }

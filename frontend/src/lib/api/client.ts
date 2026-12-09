@@ -6,17 +6,25 @@
 /** Base URL of the API, e.g. "https://api.teamon.games". Set VITE_API_URL in .env.local. */
 export const API_URL = (import.meta.env.VITE_API_URL ?? "http://localhost:8080").replace(/\/+$/, "");
 
+/** Turns a path the API returned (e.g. "/api/v1/avatars/…") into a full URL for <img src>. */
+export function apiUrl(path: string): string {
+  return /^https?:\/\//i.test(path) ? path : `${API_URL}${path}`;
+}
+
 /** Error returned by the API: {"error": message, "code": code}. */
 export class ApiError extends Error {
   readonly status: number;
   /** Machine-readable code, e.g. "invalid_code", "rate_limited", "network_error". */
   readonly code: string;
+  /** For code "invalid_field": the invalid request field, e.g. "riotId". */
+  readonly field: string | undefined;
 
-  constructor(status: number, code: string, message: string) {
+  constructor(status: number, code: string, message: string, field?: string) {
     super(message);
     this.name = "ApiError";
     this.status = status;
     this.code = code;
+    this.field = field;
   }
 }
 
@@ -66,7 +74,7 @@ export type HttpMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 
 export interface ApiCallOptions {
   method?: HttpMethod;
-  /** Sent as JSON. */
+  /** Sent as JSON; FormData is sent as it is (multipart/form-data, e.g. a file upload). */
   body?: unknown;
   /** Send the access token (default true). Off for public endpoints like login. */
   auth?: boolean;
@@ -94,8 +102,10 @@ export async function apiCall<T>(path: string, options: ApiCallOptions = {}): Pr
 }
 
 async function send<T>(path: string, { method = "GET", body, auth = true, signal }: ApiCallOptions): Promise<T> {
+  const form = body instanceof FormData;
   const headers: Record<string, string> = { Accept: "application/json" };
-  if (body !== undefined) headers["Content-Type"] = "application/json";
+  // For FormData the browser sets Content-Type itself, with the boundary.
+  if (body !== undefined && !form) headers["Content-Type"] = "application/json";
   if (auth && accessToken) headers.Authorization = `Bearer ${accessToken}`;
 
   let res: Response;
@@ -103,7 +113,7 @@ async function send<T>(path: string, { method = "GET", body, auth = true, signal
     res = await fetch(`${API_URL}${path}`, {
       method,
       headers,
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: body === undefined ? undefined : form ? body : JSON.stringify(body),
       // Sends and accepts the refresh cookie across localhost ports / subdomains.
       credentials: "include",
       signal,
@@ -115,11 +125,12 @@ async function send<T>(path: string, { method = "GET", body, auth = true, signal
 
   const data = await readJSON(res);
   if (!res.ok) {
-    const error = data as { error?: unknown; code?: unknown } | undefined;
+    const error = data as { error?: unknown; code?: unknown; field?: unknown } | undefined;
     throw new ApiError(
       res.status,
       typeof error?.code === "string" ? error.code : `http_${res.status}`,
       typeof error?.error === "string" ? error.error : res.statusText || "request failed",
+      typeof error?.field === "string" ? error.field : undefined,
     );
   }
   return data as T;

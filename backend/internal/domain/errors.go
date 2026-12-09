@@ -25,3 +25,25 @@ var (
 	ErrInvalidCredentials = errors.New("incorrect email or password")
 	ErrAccountLocked      = errors.New("too many failed sign-in attempts, try again later or sign in with an email code")
 )
+
+// FieldError means one field of a request is invalid. Field is its JSON name
+// (e.g. "riotId") so the frontend can mark it; Message is safe to show.
+type FieldError struct {
+	Field   string
+	Message string
+}
+
+func (e *FieldError) Error() string {
+	return e.Field + ": " + e.Message
+}
+
+// Errors of listings and avatars.
+var (
+	ErrProfileRequired = errors.New("save your profile before posting a listing")
+	ErrTooManyListings = errors.New("you can have at most 5 active listings: close one first")
+	ErrNotOwner        = errors.New("only the author can change this listing")
+	ErrListingClosed   = errors.New("the listing is closed")
+
+	ErrUnsupportedImage = errors.New("upload a JPEG, PNG, WebP or GIF image")
+	ErrImageTooLarge    = errors.New("the image is too large: at most 10 MB and 25 megapixels")
+)

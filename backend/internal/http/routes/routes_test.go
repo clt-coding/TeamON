@@ -65,6 +65,58 @@ type profileStub struct{}
 func (profileStub) GetOwn(context.Context, string) (*domain.Profile, error) {
 	return &domain.Profile{UserID: "u"}, nil
 }
+func (profileStub) UpdateOwn(context.Context, string, domain.ProfileInput) (*domain.Profile, error) {
+	return &domain.Profile{UserID: "u"}, nil
+}
+func (profileStub) GetPublic(_ context.Context, username string) (*domain.Profile, error) {
+	if username != "nyxie" {
+		return nil, domain.ErrNotFound
+	}
+	return &domain.Profile{UserID: "u"}, nil
+}
+
+// listingStub knows one listing, "known".
+type listingStub struct{}
+
+var stubListing = &domain.Listing{ID: "known"}
+var stubPage = &service.ListingPage{Listings: []domain.Listing{}}
+
+func (listingStub) Create(context.Context, string, domain.ListingInput) (*domain.Listing, error) {
+	return stubListing, nil
+}
+func (listingStub) Get(_ context.Context, id string) (*domain.Listing, error) {
+	if id != "known" {
+		return nil, domain.ErrNotFound
+	}
+	return stubListing, nil
+}
+func (listingStub) List(context.Context, domain.ListingQuery) (*service.ListingPage, error) {
+	return stubPage, nil
+}
+func (listingStub) ListMine(context.Context, string, domain.ListingQuery) (*service.ListingPage, error) {
+	return stubPage, nil
+}
+func (listingStub) Update(context.Context, string, string, domain.ListingInput) (*domain.Listing, error) {
+	return stubListing, nil
+}
+func (listingStub) Close(context.Context, string, string) (*domain.Listing, error) {
+	return stubListing, nil
+}
+func (listingStub) Delete(context.Context, string, string) error { return nil }
+
+// avatarStub knows one avatar, "known".
+type avatarStub struct{}
+
+func (avatarStub) Upload(context.Context, string, []byte, *domain.Crop) (string, error) {
+	return "new", nil
+}
+func (avatarStub) Get(_ context.Context, id string) (*domain.Avatar, error) {
+	if id != "known" {
+		return nil, domain.ErrNotFound
+	}
+	return &domain.Avatar{ID: id, Image: []byte("jpeg"), ContentType: "image/jpeg"}, nil
+}
+func (avatarStub) Delete(context.Context, string) error { return nil }
 
 func TestRoutes(t *testing.T) {
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
@@ -74,6 +126,8 @@ func TestRoutes(t *testing.T) {
 		DB:          okPinger{},
 		Auth:        handler.NewAuth(authStub{}, handler.AuthOptions{}, log),
 		Profile:     handler.NewProfile(profileStub{}, log),
+		Listings:    handler.NewListing(listingStub{}, log),
+		Avatars:     handler.NewAvatar(avatarStub{}, log),
 		Tokens:      tokens{},
 	}))
 	defer srv.Close()
@@ -105,6 +159,47 @@ func TestRoutes(t *testing.T) {
 		{http.MethodGet, "/api/v1/me/profile", "", http.StatusUnauthorized},
 		{http.MethodGet, "/api/v1/me/profile", "good", http.StatusForbidden},
 		{http.MethodGet, "/api/v1/me/profile", "registered", http.StatusOK},
+		{http.MethodPut, "/api/v1/me/profile", "", http.StatusUnauthorized},
+		{http.MethodPut, "/api/v1/me/profile", "good", http.StatusForbidden},
+		{http.MethodPut, "/api/v1/me/profile", "registered", http.StatusOK},
+		{http.MethodPost, "/api/v1/me/profile", "registered", http.StatusMethodNotAllowed},
+		{http.MethodGet, "/api/v1/players/nyxie", "", http.StatusUnauthorized},
+		{http.MethodGet, "/api/v1/players/nyxie", "good", http.StatusForbidden},
+		{http.MethodGet, "/api/v1/players/nyxie", "registered", http.StatusOK},
+		{http.MethodGet, "/api/v1/players/someone", "registered", http.StatusNotFound},
+		{http.MethodGet, "/api/v1/players/", "registered", http.StatusNotFound},
+
+		// Avatars: the image itself needs no token.
+		{http.MethodPut, "/api/v1/me/avatar", "", http.StatusUnauthorized},
+		{http.MethodPut, "/api/v1/me/avatar", "good", http.StatusForbidden},
+		{http.MethodPut, "/api/v1/me/avatar", "registered", http.StatusBadRequest}, // {} is not a form
+		{http.MethodDelete, "/api/v1/me/avatar", "", http.StatusUnauthorized},
+		{http.MethodDelete, "/api/v1/me/avatar", "registered", http.StatusNoContent},
+		{http.MethodPost, "/api/v1/me/avatar", "registered", http.StatusMethodNotAllowed},
+		{http.MethodGet, "/api/v1/avatars/known", "", http.StatusOK},
+		{http.MethodGet, "/api/v1/avatars/other", "", http.StatusNotFound},
+		{http.MethodPut, "/api/v1/avatars/known", "registered", http.StatusMethodNotAllowed},
+
+		// Listings.
+		{http.MethodGet, "/api/v1/listings", "", http.StatusUnauthorized},
+		{http.MethodGet, "/api/v1/listings", "good", http.StatusForbidden},
+		{http.MethodGet, "/api/v1/listings", "registered", http.StatusOK},
+		{http.MethodPost, "/api/v1/listings", "", http.StatusUnauthorized},
+		{http.MethodPost, "/api/v1/listings", "registered", http.StatusCreated},
+		{http.MethodGet, "/api/v1/listings/known", "", http.StatusUnauthorized},
+		{http.MethodGet, "/api/v1/listings/known", "registered", http.StatusOK},
+		{http.MethodGet, "/api/v1/listings/other", "registered", http.StatusNotFound},
+		{http.MethodPut, "/api/v1/listings/known", "", http.StatusUnauthorized},
+		{http.MethodPut, "/api/v1/listings/known", "registered", http.StatusOK},
+		{http.MethodDelete, "/api/v1/listings/known", "", http.StatusUnauthorized},
+		{http.MethodDelete, "/api/v1/listings/known", "registered", http.StatusNoContent},
+		{http.MethodPost, "/api/v1/listings/known/close", "", http.StatusUnauthorized},
+		{http.MethodPost, "/api/v1/listings/known/close", "registered", http.StatusOK},
+		{http.MethodGet, "/api/v1/listings/known/close", "registered", http.StatusMethodNotAllowed},
+		{http.MethodPatch, "/api/v1/listings/known", "registered", http.StatusMethodNotAllowed},
+		{http.MethodGet, "/api/v1/me/listings", "", http.StatusUnauthorized},
+		{http.MethodGet, "/api/v1/me/listings", "good", http.StatusForbidden},
+		{http.MethodGet, "/api/v1/me/listings", "registered", http.StatusOK},
 
 		{http.MethodGet, "/api/v1/unknown", "", http.StatusNotFound},
 		{http.MethodGet, "/health", "", http.StatusNotFound},

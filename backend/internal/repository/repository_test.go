@@ -214,7 +214,10 @@ func TestOTPCreateCountAndReserve(t *testing.T) {
 	otps := NewOTPRepository(testDB(t))
 	ctx := context.Background()
 	email := uniqueEmail()
-	ip := fmt.Sprintf("198.51.100.%d", seq.Add(1)%250+1)
+	// Unique across test runs too (seq restarts each run), so codes left in a
+	// reused local database by an earlier run don't count.
+	n := time.Now().UnixNano() + seq.Add(1)
+	ip := fmt.Sprintf("2001:db8::%x:%x", (n>>16)&0xffff, n&0xffff)
 	before := time.Now().Add(-time.Minute)
 
 	for _, hash := range []string{"hash-1", "hash-2"} {

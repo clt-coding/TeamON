@@ -127,8 +127,10 @@ func newRouter(cfg *config.Config, log *slog.Logger, pool db) http.Handler {
 			SameSite:      cfg.CookieSameSite,
 			TrustProxy:    cfg.TrustProxy,
 		}, log),
-		Profile: handler.NewProfile(service.NewProfileService(repository.NewProfileRepository(pool)), log),
-		Tokens:  tokens,
+		Profile:  handler.NewProfile(service.NewProfileService(repository.NewProfileRepository(pool)), log),
+		Listings: handler.NewListing(service.NewListingService(repository.NewListingRepository(pool)), log),
+		Avatars:  handler.NewAvatar(service.NewAvatarService(repository.NewAvatarRepository(pool)), log),
+		Tokens:   tokens,
 	})
 }
 

@@ -17,24 +17,43 @@ func NewProfileRepository(db DBTX) *ProfileRepository {
 	return &ProfileRepository{db: db}
 }
 
-const profileColumns = `
-	p.user_id::text, u.username, p.discord_tag, p.riot_id, p.country_code,
-	p.rank_tier::text, p.rank_division, p.preferred_roles::text[], p.languages,
-	p.gender::text, p.age, p.years_playing, p.voice_chat_pref::text, p.play_style::text,
-	p.bio, p.favorite_champions, p.interests, p.created_at, p.updated_at`
+// Columns after the Discord tag, in the order profileDest reads them.
+const profileTailColumns = `
+	p.riot_id, p.country_code, p.rank_tier::text, p.rank_division, p.preferred_roles::text[],
+	p.languages, p.gender::text, p.age, p.years_playing, p.voice_chat_pref::text,
+	p.play_style::text, p.looking_now, p.bio, p.favorite_champions, p.interests,
+	a.id::text, p.created_at, p.updated_at`
+
+const (
+	// The owner's view, with the Discord tag.
+	ownProfileColumns = `p.user_id::text, u.username, p.discord_tag,` + profileTailColumns
+	// Everyone else's view: the Discord tag is never read.
+	publicProfileColumns = `p.user_id::text, u.username, null::text,` + profileTailColumns
+)
+
+// The tables of the profile columns, after "from player_profiles p".
+const profileJoins = `
+	join users u on u.id = p.user_id
+	left join avatars a on a.user_id = p.user_id`
 
 type scanner interface {
 	Scan(dest ...any) error
 }
 
+// profileDest returns where to scan the profile columns.
+func profileDest(p *domain.Profile) []any {
+	return []any{
+		&p.UserID, &p.Username, &p.DiscordTag,
+		&p.RiotID, &p.CountryCode, &p.RankTier, &p.RankDivision, &p.Positions,
+		&p.Languages, &p.Gender, &p.Age, &p.YearsPlaying, &p.VoiceChatPref,
+		&p.PlayStyle, &p.LookingNow, &p.Bio, &p.FavoriteChampions, &p.Interests,
+		&p.AvatarID, &p.CreatedAt, &p.UpdatedAt,
+	}
+}
+
 func scanProfile(row scanner) (*domain.Profile, error) {
 	var p domain.Profile
-	err := row.Scan(
-		&p.UserID, &p.Username, &p.DiscordTag, &p.RiotID, &p.CountryCode,
-		&p.RankTier, &p.RankDivision, &p.Positions, &p.Languages,
-		&p.Gender, &p.Age, &p.YearsPlaying, &p.VoiceChatPref, &p.PlayStyle,
-		&p.Bio, &p.FavoriteChampions, &p.Interests, &p.CreatedAt, &p.UpdatedAt,
-	)
+	err := row.Scan(profileDest(&p)...)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, domain.ErrNotFound
 	}
@@ -47,8 +66,63 @@ func scanProfile(row scanner) (*domain.Profile, error) {
 // GetByUserID returns the profile of a user, or domain.ErrNotFound.
 func (r *ProfileRepository) GetByUserID(ctx context.Context, userID string) (*domain.Profile, error) {
 	return scanProfile(r.db.QueryRow(ctx, `
-		select `+profileColumns+`
-		from player_profiles p
-		join users u on u.id = p.user_id
+		select `+ownProfileColumns+`
+		from player_profiles p`+profileJoins+`
 		where p.user_id = $1`, userID))
+}
+
+// GetPublicByUsername returns the profile of a registered player, found by
+// username in any case ("Nyxie" = "nyxie"), without the Discord tag.
+// domain.ErrNotFound when there is no such player or they have no profile.
+func (r *ProfileRepository) GetPublicByUsername(ctx context.Context, username string) (*domain.Profile, error) {
+	return scanProfile(r.db.QueryRow(ctx, `
+		select `+publicProfileColumns+`
+		from player_profiles p`+profileJoins+`
+		where lower(u.username) = lower($1)
+		  and u.registration_completed_at is not null`, username))
+}
+
+// Upsert creates or replaces the profile of a user and returns it as saved.
+// The input must already be normalized (domain.ProfileInput.Normalize).
+// domain.ErrNotFound when the user doesn't exist (e.g. deleted meanwhile).
+func (r *ProfileRepository) Upsert(ctx context.Context, userID string, in domain.ProfileInput) (*domain.Profile, error) {
+	p, err := scanProfile(r.db.QueryRow(ctx, `
+		with saved as (
+			insert into player_profiles (
+				user_id, discord_tag, riot_id, country_code, rank_tier, rank_division,
+				preferred_roles, languages, gender, age, years_playing,
+				voice_chat_pref, play_style, looking_now, bio, favorite_champions, interests)
+			values (
+				$1, $2, $3, $4, $5::lol_rank, $6,
+				coalesce($7::text[], '{}')::lol_position[], coalesce($8::text[], '{}'), $9::gender_type, $10, $11,
+				$12::voice_pref, $13::play_style, $14, $15, coalesce($16::text[], '{}'), coalesce($17::text[], '{}'))
+			on conflict (user_id) do update set
+				discord_tag        = excluded.discord_tag,
+				riot_id            = excluded.riot_id,
+				country_code       = excluded.country_code,
+				rank_tier          = excluded.rank_tier,
+				rank_division      = excluded.rank_division,
+				preferred_roles    = excluded.preferred_roles,
+				languages          = excluded.languages,
+				gender             = excluded.gender,
+				age                = excluded.age,
+				years_playing      = excluded.years_playing,
+				voice_chat_pref    = excluded.voice_chat_pref,
+				play_style         = excluded.play_style,
+				looking_now        = excluded.looking_now,
+				bio                = excluded.bio,
+				favorite_champions = excluded.favorite_champions,
+				interests          = excluded.interests
+			returning *
+		)
+		select `+ownProfileColumns+`
+		from saved p`+profileJoins,
+		userID, in.DiscordTag, in.RiotID, in.CountryCode, in.RankTier, in.RankDivision,
+		in.Positions, in.Languages, in.Gender, in.Age, in.YearsPlaying,
+		in.VoiceChatPref, in.PlayStyle, in.LookingNow, in.Bio, in.FavoriteChampions, in.Interests,
+	))
+	if isForeignKeyViolation(err, "player_profiles_user_id_fkey") {
+		return nil, domain.ErrNotFound
+	}
+	return p, err
 }
