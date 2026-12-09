@@ -39,7 +39,7 @@ type AuthOptions struct {
 	// SecureCookies sets the Secure flag (HTTPS only). Off in development.
 	SecureCookies bool
 	// SameSite of the refresh cookie. Lax (the default) works when the
-	// frontend and API share a site (e.g. teamon.pl + api.teamon.pl, or two
+	// frontend and API share a site (e.g. teamon.games + api.teamon.games, or two
 	// localhost ports); None is needed when they are on different sites.
 	SameSite http.SameSite
 	// TrustProxy takes the client IP from X-Forwarded-For. Turn on only
