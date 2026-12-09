@@ -58,6 +58,21 @@ if (!user.registrationComplete) {
 
 The full list of endpoints and error codes is in [backend/README.md](../backend/README.md#endpoints).
 
+## Deploy (Cloudflare Workers)
+
+The app is deployed as a Cloudflare Worker that only serves the built files ([wrangler.jsonc](wrangler.jsonc)). Workers Builds deploys every push to `main`, and builds a preview for other branches.
+
+| Setting (Worker → Settings → Build) | Value                 |
+| ----------------------------------- | --------------------- |
+| Root directory (Path)               | `frontend`            |
+| Build command                       | `npm run build`       |
+| Deploy command                      | `npx wrangler deploy` |
+| Build variables                     | `VITE_API_URL`, `NODE_VERSION=22` |
+
+`VITE_API_URL` must be a **build** variable (it is baked in by `vite build`); the Worker's runtime variables don't reach the app. Unknown paths return `index.html` (`not_found_handling: "single-page-application"`), so React Router routes work on refresh. The `name` in `wrangler.jsonc` must match the Worker's name in the dashboard.
+
+The backend has to allow the frontend's address in `CORS_ALLOWED_ORIGINS`.
+
 ## Tests
 
 Tests sit next to the code (`*.test.ts(x)`) and run in jsdom. API functions are tested with a mocked `fetch` (`src/lib/api/testUtils.ts`), so they don't need a running backend.

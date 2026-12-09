@@ -49,7 +49,7 @@ supabase link --project-ref <ref>      # once, to connect the remote project
 supabase db push                       # apply new migrations to the remote project
 ```
 
-**On merge to `main`, migrations are applied automatically** by `.github/workflows/backend-migrate.yml`: it first checks them on a clean Postgres 17, then runs `supabase db push` against the Supabase project. One-time setup in GitHub (Settings → Secrets and variables → Actions):
+**On merge to `main`, migrations are applied automatically** by `.github/workflows/backend-migrate.yml`, as the first step of every backend deploy ([Deploy](#deploy-google-cloud-run)), so the schema is updated before the new API goes live. It first checks them on a clean Postgres 17, then runs `supabase db push` against the Supabase project (a no-op when there's nothing new). One-time setup in GitHub (Settings → Secrets and variables → Actions):
 
 | Name                    | Kind     | Where to get it                                          |
 | ----------------------- | -------- | -------------------------------------------------------- |
@@ -57,7 +57,7 @@ supabase db push                       # apply new migrations to the remote proj
 | `SUPABASE_DB_PASSWORD`  | secret   | the project's database password                          |
 | `SUPABASE_PROJECT_ID`   | variable | the project ref: `supabase.com/dashboard/project/<ref>`  |
 
-Recommended: Settings → Environments → `production` → **Required reviewers**, so each migration waits for an approval. The workflow can also be run by hand (Actions → Backend migrate → Run workflow).
+Recommended: Settings → Environments → `production` → **Required reviewers**, so each migration (and so each deploy) waits for an approval. The workflow can also be run by hand (Actions → Backend migrate → Run workflow).
 
 Never edit a migration that is already on `main`: it has been applied and won't run again. Add a new one instead.
 
@@ -136,6 +136,160 @@ From the terminal (Postman's CLI, [newman](https://www.npmjs.com/package/newman)
 npx newman run postman/TeamON.postman_collection.json -e postman/TeamON.local.postman_environment.json --folder "01 Health & validation" --folder "02 Sign-up: request code" --export-environment /tmp/teamon-env.json
 npx newman run postman/TeamON.postman_collection.json -e /tmp/teamon-env.json --env-var otp_code=123456 --folder "03 Sign-up: finish (set otp_code first)" --folder "04 Lockout (optional)"
 ```
+
+## Deploy (Google Cloud Run)
+
+Every backend change merged to `main` is deployed by `.github/workflows/backend-deploy.yml`:
+
+1. new migrations are applied (`backend-migrate.yml`);
+2. `Dockerfile` is built (a static binary on distroless, ~20 MB) and pushed to Artifact Registry;
+3. the image is deployed to the Cloud Run service `teamon-api` and `/api/v1/health` is checked.
+
+The service scales to zero (min 0, max 2 instances), so it costs nothing while idle and fits in Cloud Run's free tier. The first request after a quiet period waits about a second for an instance to start. Secrets come from Secret Manager; the rest of the config is set by the workflow on every deploy, so the service always matches the workflow file.
+
+Run the image locally:
+
+```bash
+docker build -t teamon-api .
+docker run --rm -p 8080:8080 --env-file .env.local teamon-api
+```
+
+(`--env-file` takes the values literally: no quotes or inline `# comments` in that file.)
+
+### One-time setup
+
+Needs a Google Cloud project with billing enabled (Cloud Run requires it even within the free tier; set a budget alert in Billing → Budgets) and the [gcloud CLI](https://cloud.google.com/sdk/docs/install). Run in a terminal, adjusting the first lines:
+
+```bash
+PROJECT_ID=your-project-id          # gcloud projects list
+REGION=europe-west1                 # supports custom domains, low price tier
+GITHUB_REPO=clt-coding/TeamON
+
+gcloud auth login
+gcloud config set project "$PROJECT_ID"
+PROJECT_NUMBER=$(gcloud projects describe "$PROJECT_ID" --format='value(projectNumber)')
+RUNTIME_SA="teamon-api@$PROJECT_ID.iam.gserviceaccount.com"
+DEPLOY_SA="github-deployer@$PROJECT_ID.iam.gserviceaccount.com"
+
+# 1. APIs
+gcloud services enable run.googleapis.com artifactregistry.googleapis.com \
+  secretmanager.googleapis.com iamcredentials.googleapis.com sts.googleapis.com
+
+# 2. Image repository, keeping only the 5 newest images (the free tier has 0.5 GB)
+gcloud artifacts repositories create teamon --repository-format=docker --location="$REGION"
+cat > cleanup-policy.json <<'EOF'
+[
+  {"name": "keep-newest", "action": {"type": "Keep"}, "mostRecentVersions": {"keepCount": 5}},
+  {"name": "delete-rest", "action": {"type": "Delete"}, "condition": {"tagState": "any", "olderThan": "1d"}}
+]
+EOF
+gcloud artifacts repositories set-cleanup-policies teamon --location="$REGION" \
+  --policy=cleanup-policy.json --no-dry-run
+rm cleanup-policy.json
+
+# 3. Service accounts: one the API runs as, one GitHub Actions deploys as
+gcloud iam service-accounts create teamon-api --display-name="TeamON API (Cloud Run)"
+gcloud iam service-accounts create github-deployer --display-name="GitHub Actions deploy"
+gcloud projects add-iam-policy-binding "$PROJECT_ID" \
+  --member="serviceAccount:$DEPLOY_SA" --role=roles/run.admin
+gcloud artifacts repositories add-iam-policy-binding teamon --location="$REGION" \
+  --member="serviceAccount:$DEPLOY_SA" --role=roles/artifactregistry.writer
+gcloud iam service-accounts add-iam-policy-binding "$RUNTIME_SA" \
+  --member="serviceAccount:$DEPLOY_SA" --role=roles/iam.serviceAccountUser
+
+# 4. Generated secrets (the database URL and Resend key are added below, by hand)
+openssl rand -base64 48 | tr -d '\n' | gcloud secrets create teamon-jwt-secret --data-file=-
+openssl rand -base64 48 | tr -d '\n' | gcloud secrets create teamon-otp-secret --data-file=-
+
+# 5. Workload Identity Federation: only workflows on main of this repo may deploy
+gcloud iam workload-identity-pools create github --location=global --display-name="GitHub Actions"
+gcloud iam workload-identity-pools providers create-oidc teamon \
+  --location=global --workload-identity-pool=github \
+  --issuer-uri="https://token.actions.githubusercontent.com" \
+  --attribute-mapping="google.subject=assertion.sub,attribute.repository=assertion.repository,attribute.ref=assertion.ref" \
+  --attribute-condition="assertion.repository == '$GITHUB_REPO' && assertion.ref == 'refs/heads/main'"
+gcloud iam service-accounts add-iam-policy-binding "$DEPLOY_SA" --role=roles/iam.workloadIdentityUser \
+  --member="principalSet://iam.googleapis.com/projects/$PROJECT_NUMBER/locations/global/workloadIdentityPools/github/attribute.repository/$GITHUB_REPO"
+
+# 6. Values for GitHub
+echo "GCP_PROJECT_ID=$PROJECT_ID"
+echo "GCP_REGION=$REGION"
+echo "GCP_WIF_PROVIDER=projects/$PROJECT_NUMBER/locations/global/workloadIdentityPools/github/providers/teamon"
+echo "GCP_DEPLOY_SA=$DEPLOY_SA"
+echo "GCP_RUNTIME_SA=$RUNTIME_SA"
+```
+
+Then the two secrets you paste in. Run these **one line at a time** (in the same terminal, so `$RUNTIME_SA` is still set; works in bash, e.g. Cloud Shell, and zsh). Each `read` waits for you to paste the value and press Enter; nothing is shown or saved in the shell history. Pasted together with the next line, `read` would take that line as the value.
+
+```bash
+gcloud secrets create teamon-database-url
+gcloud secrets create teamon-resend-api-key
+printf 'Supabase session pooler URL: '; read -rs DB_URL; echo
+[ -n "$DB_URL" ] && printf '%s' "$DB_URL" | gcloud secrets versions add teamon-database-url --data-file=-
+printf 'Resend API key: '; read -rs RESEND_KEY; echo
+[ -n "$RESEND_KEY" ] && printf '%s' "$RESEND_KEY" | gcloud secrets versions add teamon-resend-api-key --data-file=-
+unset DB_URL RESEND_KEY
+```
+
+`gcloud secrets create` only makes an empty secret; the value is its first version (`versions add`). "Secret … not found or has no versions" means the value step didn't run: repeat the `read` and `versions add` lines.
+
+The database URL is the **session pooler** string from Supabase (project → **Connect** → Session pooler; port `5432`, works over IPv4, unlike the IPv6-only direct host), with `[YOUR-PASSWORD]` replaced by the database password (no brackets) and `?sslmode=require` added at the end:
+
+```text
+postgresql://postgres.<project-ref>:<password>@aws-0-<region>.pooler.supabase.com:5432/postgres?sslmode=require
+```
+
+If the password contains `@ : / ? # % [ ]`, URL-encode those characters (e.g. `@` → `%40`) or reset the password to letters and digits (Project Settings → Database).
+
+Let the API read all four secrets:
+
+```bash
+for s in teamon-database-url teamon-resend-api-key teamon-jwt-secret teamon-otp-secret; do
+  gcloud secrets add-iam-policy-binding "$s" \
+    --member="serviceAccount:$RUNTIME_SA" --role=roles/secretmanager.secretAccessor
+done
+```
+
+Check them without printing the values:
+
+```bash
+gcloud secrets list --format='value(name)'                                         # the four teamon-* names
+gcloud secrets versions access latest --secret=teamon-database-url | cut -c1-14    # postgresql://p
+gcloud secrets versions access latest --secret=teamon-resend-api-key | cut -c1-3   # re_
+gcloud secrets versions access latest --secret=teamon-jwt-secret | wc -c           # 64
+gcloud secrets versions access latest --secret=teamon-otp-secret | wc -c           # 64
+```
+
+To change a secret later, add a new version the same way; the API uses it from the next deploy:
+
+```bash
+printf 'New database URL: '; read -rs DB_URL; echo
+[ -n "$DB_URL" ] && printf '%s' "$DB_URL" | gcloud secrets versions add teamon-database-url --data-file=-
+unset DB_URL
+```
+
+Then in GitHub (Settings → Secrets and variables → Actions → **Variables**) add the five printed values and:
+
+| Variable               | Example                                         |
+| ---------------------- | ----------------------------------------------- |
+| `CORS_ALLOWED_ORIGINS` | `https://teamon.pl,https://www.teamon.pl`       |
+| `EMAIL_FROM`           | `TeamON <noreply@teamon.pl>` (domain verified in Resend) |
+| `COOKIE_SAMESITE`      | optional: `lax` (default) when the frontend and API share a domain; `none` while they're on different sites, e.g. `teamon.<account>.workers.dev` + `teamon-api-….run.app` |
+
+None of these are secret, so they're variables, not secrets. The first deploy starts with the next backend change on `main`, or by hand: Actions → Backend deploy → Run workflow (on `main`; other branches are refused by the identity condition above). The service's URL is in the run summary.
+
+### Custom domain
+
+To serve the API as `api.teamon.pl` (same site as the frontend, so `COOKIE_SAMESITE=lax` works):
+
+```bash
+gcloud domains verify teamon.pl   # once: proves you own the domain (Google Search Console)
+gcloud beta run domain-mappings create --service teamon-api --domain api.teamon.pl --region "$REGION"
+```
+
+Then add the DNS record it prints (`CNAME api → ghs.googlehosted.com.`). If the domain's DNS is on Cloudflare, set that record to **DNS only** (grey cloud), or Google can't issue the certificate. HTTPS starts working within about 15 minutes.
+
+Behind Cloud Run, `TRUST_PROXY=true` is set by the workflow: the client IP is the last `X-Forwarded-For` entry, which Cloud Run adds; anything before it comes from the client and is ignored.
 
 ## Before pushing
 
