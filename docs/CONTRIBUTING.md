@@ -26,13 +26,13 @@ Story template:
 
 ## Scope
 
-* ...
-* ...
+- ...
+- ...
 
 ## Acceptance criteria
 
-* [ ] ...
-* [ ] ...
+- [ ] ...
+- [ ] ...
 ```
 
 - **Description**: what the problem or feature is and why it's needed.
@@ -58,12 +58,12 @@ git checkout -b feat/short-description
 
 Branch names use a type prefix plus a short kebab-case description:
 
-| Prefix   | Use for                                      | Example                               |
-| -------- | -------------------------------------------- | ------------------------------------- |
-| `feat/`  | new features or visible changes              | `feat/redesign-player-card`           |
-| `fix/`   | bug fixes                                    | `fix/rank-slider-overflow`            |
-| `chore/` | tooling, dependencies, config, cleanup       | `chore/upgrade-vite`                  |
-| `ci/`    | GitHub Actions and CI pipeline changes       | `ci/frontend-tests`                   |
+| Prefix   | Use for                                | Example                     |
+| -------- | -------------------------------------- | --------------------------- |
+| `feat/`  | new features or visible changes        | `feat/redesign-player-card` |
+| `fix/`   | bug fixes                              | `fix/rank-slider-overflow`  |
+| `chore/` | tooling, dependencies, config, cleanup | `chore/upgrade-vite`        |
+| `ci/`    | GitHub Actions and CI pipeline changes | `ci/frontend-tests`         |
 
 Rules: lowercase only, words separated by `-`, short but descriptive.
 
@@ -137,19 +137,21 @@ PR description template:
 Story title [#01](https://github.com/clt-coding/TeamON/issues/01)
 
 ## Summary
+
 Short description of what was done.
 
 ## Changes
 
-* ...
-* ...
+- ...
+- ...
 
 ## Testing
 
-* what was done for testing, and whether the tests pass
-* ...
+- what was done for testing, and whether the tests pass
+- ...
 
 ## Screenshots
+
 Add if it's a visual change.
 ```
 

@@ -51,11 +51,11 @@ supabase db push                       # apply new migrations to the remote proj
 
 **On merge to `main`, migrations are applied automatically** by `.github/workflows/backend-migrate.yml`: it first checks them on a clean Postgres 17, then runs `supabase db push` against the Supabase project. One-time setup in GitHub (Settings → Secrets and variables → Actions):
 
-| Name                    | Kind     | Where to get it                                          |
-| ----------------------- | -------- | -------------------------------------------------------- |
-| `SUPABASE_ACCESS_TOKEN` | secret   | Supabase dashboard → Account → Access Tokens             |
-| `SUPABASE_DB_PASSWORD`  | secret   | the project's database password                          |
-| `SUPABASE_PROJECT_ID`   | variable | the project ref: `supabase.com/dashboard/project/<ref>`  |
+| Name                    | Kind     | Where to get it                                         |
+| ----------------------- | -------- | ------------------------------------------------------- |
+| `SUPABASE_ACCESS_TOKEN` | secret   | Supabase dashboard → Account → Access Tokens            |
+| `SUPABASE_DB_PASSWORD`  | secret   | the project's database password                         |
+| `SUPABASE_PROJECT_ID`   | variable | the project ref: `supabase.com/dashboard/project/<ref>` |
 
 Recommended: Settings → Environments → `production` → **Required reviewers**, so each migration waits for an approval. The workflow can also be run by hand (Actions → Backend migrate → Run workflow).
 
@@ -63,17 +63,17 @@ Never edit a migration that is already on `main`: it has been applied and won't 
 
 ## Endpoints
 
-| Method | Path                        | Auth          | Description                                                       |
-| ------ | --------------------------- | ------------- | ----------------------------------------------------------------- |
-| GET    | `/api/v1/health`            | –             | health check (API + database ping)                                |
-| POST   | `/api/v1/auth/email/start`  | –             | `{email, language?}` → sends a 6-digit code; `202`                |
-| POST   | `/api/v1/auth/email/verify` | –             | `{email, code}` → signs in (creates the account if new)           |
-| POST   | `/api/v1/auth/login`        | –             | `{email, password}` → signs in with a password                    |
-| POST   | `/api/v1/auth/register`     | access token  | `{username, password, passwordConfirm}` → finishes sign-up        |
-| POST   | `/api/v1/auth/refresh`      | refresh cookie| new access token + rotated refresh cookie                         |
-| POST   | `/api/v1/auth/logout`       | refresh cookie| ends the session, clears the cookie; `204`                        |
-| GET    | `/api/v1/me`                | access token  | the signed-in user                                                |
-| GET    | `/api/v1/me/profile`        | access token* | the signed-in player's profile (with Discord); see below          |
+| Method | Path                        | Auth           | Description                                                |
+| ------ | --------------------------- | -------------- | ---------------------------------------------------------- |
+| GET    | `/api/v1/health`            | –              | health check (API + database ping)                         |
+| POST   | `/api/v1/auth/email/start`  | –              | `{email, language?}` → sends a 6-digit code; `202`         |
+| POST   | `/api/v1/auth/email/verify` | –              | `{email, code}` → signs in (creates the account if new)    |
+| POST   | `/api/v1/auth/login`        | –              | `{email, password}` → signs in with a password             |
+| POST   | `/api/v1/auth/register`     | access token   | `{username, password, passwordConfirm}` → finishes sign-up |
+| POST   | `/api/v1/auth/refresh`      | refresh cookie | new access token + rotated refresh cookie                  |
+| POST   | `/api/v1/auth/logout`       | refresh cookie | ends the session, clears the cookie; `204`                 |
+| GET    | `/api/v1/me`                | access token   | the signed-in user                                         |
+| GET    | `/api/v1/me/profile`        | access token\* | the signed-in player's profile (with Discord); see below   |
 
 ### Sign-in / sign-up flow (email first)
 
@@ -97,11 +97,25 @@ Always `200`. The body is `{"profile": {...}}`, or **`{"profile": null}` when th
 ```json
 {
   "profile": {
-    "userId": "5f0c…", "username": "nyxie", "discord": "nyxie", "riotId": "Nyx#EUW", "countryCode": "PL",
-    "rank": "GOLD", "rankDivision": 2, "positions": ["MID", "TOP"], "languages": ["PL", "EN"],
-    "gender": "UNSPECIFIED", "age": 21, "yearsPlaying": 3, "voiceChat": "ANY", "playStyle": "CASUAL",
-    "bio": null, "favoriteChampions": [], "interests": [],
-    "createdAt": "2026-12-09T14:00:00Z", "updatedAt": "2026-12-09T14:00:00Z"
+    "userId": "5f0c…",
+    "username": "nyxie",
+    "discord": "nyxie",
+    "riotId": "Nyx#EUW",
+    "countryCode": "PL",
+    "rank": "GOLD",
+    "rankDivision": 2,
+    "positions": ["MID", "TOP"],
+    "languages": ["PL", "EN"],
+    "gender": "UNSPECIFIED",
+    "age": 21,
+    "yearsPlaying": 3,
+    "voiceChat": "ANY",
+    "playStyle": "CASUAL",
+    "bio": null,
+    "favoriteChampions": [],
+    "interests": [],
+    "createdAt": "2026-12-09T14:00:00Z",
+    "updatedAt": "2026-12-09T14:00:00Z"
   }
 }
 ```
@@ -113,14 +127,17 @@ Lists are always `[]`, never `null`. Optional fields (`discord`, `riotId`, `coun
 The browser may call the API only from origins in `CORS_ALLOWED_ORIGINS`. In development it defaults to the Vite servers (`http://localhost:5173`, `:4173`), so nothing needs configuring locally. Requests must send cookies, or `refresh` / `logout` won't see the refresh token. The frontend's API client (`frontend/src/lib/api`, see [frontend/README.md](../frontend/README.md#calling-the-api)) already does this, and reads the API address from `VITE_API_URL`:
 
 ```ts
-fetch(`${import.meta.env.VITE_API_URL}/api/v1/auth/refresh`, { method: "POST", credentials: "include" });
+fetch(`${import.meta.env.VITE_API_URL}/api/v1/auth/refresh`, {
+  method: "POST",
+  credentials: "include",
+});
 ```
 
 In production, set `CORS_ALLOWED_ORIGINS` to the frontend's address. Where the frontend and API live decides `COOKIE_SAMESITE`:
 
-| Frontend / API | Example | `COOKIE_SAMESITE` |
-| --- | --- | --- |
-| same site | `teamon.pl` + `api.teamon.pl` | `lax` (default, safest) |
+| Frontend / API  | Example                                         | `COOKIE_SAMESITE`                    |
+| --------------- | ----------------------------------------------- | ------------------------------------ |
+| same site       | `teamon.pl` + `api.teamon.pl`                   | `lax` (default, safest)              |
 | different sites | `teamon.vercel.app` + `teamon-api.onrender.com` | `none` (forces `Secure`, HTTPS only) |
 
 Some browsers (Safari, Firefox with strict tracking protection) block cross-site cookies even with `SameSite=None`, so a custom domain with the API on a subdomain is the most reliable setup.
