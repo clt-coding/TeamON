@@ -4,13 +4,13 @@ import App from "./App";
 import { renderWithProviders } from "./test/renderWithProviders";
 
 describe("App routing", () => {
-  it("navigates from the landing page to the login page on 'Zaloguj się'", async () => {
+  it("navigates from the landing page to the auth page on 'Rozpocznij'", async () => {
     renderWithProviders(<App />);
 
-    await userEvent.click(screen.getByRole("button", { name: "Zaloguj się" }));
+    await userEvent.click(screen.getByRole("button", { name: /Rozpocznij/ }));
 
     expect(
-      screen.getByRole("heading", { name: "Witaj ponownie" }),
+      screen.getByRole("heading", { name: "Dołącz do TeamON" }),
     ).toBeInTheDocument();
   });
 
@@ -34,7 +34,7 @@ describe("App routing", () => {
   it("returns to the landing page from the logo", async () => {
     renderWithProviders(<App />, { initialEntries: ["/dashboard"] });
     await userEvent.click(screen.getByRole("link", { name: "TeamON — strona główna" }));
-    expect(screen.getByRole("button", { name: "Zaloguj się" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Rozpocznij/ })).toBeInTheDocument();
   });
 
   it("shows 404 for unknown URLs", () => {
@@ -73,9 +73,9 @@ describe("App language switch", () => {
   it("switches back to Polish", async () => {
     renderWithProviders(<App />);
     await userEvent.click(screen.getByRole("button", { name: "EN" }));
-    expect(screen.getByRole("button", { name: "Log in" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Get started/ })).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole("button", { name: "PL" }));
-    expect(screen.getByRole("button", { name: "Zaloguj się" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Rozpocznij/ })).toBeInTheDocument();
   });
 });

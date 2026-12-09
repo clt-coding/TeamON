@@ -3,7 +3,7 @@
  * health.ts…) build on apiCall; components should use those, not fetch.
  */
 
-/** Base URL of the API, e.g. "https://api.teamon.pl". Set VITE_API_URL in .env.local. */
+/** Base URL of the API, e.g. "https://api.teamon.games". Set VITE_API_URL in .env.local. */
 export const API_URL = (import.meta.env.VITE_API_URL ?? "http://localhost:8080").replace(/\/+$/, "");
 
 /** Error returned by the API: {"error": message, "code": code}. */

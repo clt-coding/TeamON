@@ -1,19 +1,17 @@
 import { Route, Routes } from "react-router";
 import { AppLayout } from "./components/layout/AppLayout";
+import { AuthPage } from "./pages/AuthPage";
 import { DashboardPage } from "./pages/DashboardPage";
 import { LandingPage } from "./pages/LandingPage";
-import { LoginPage } from "./pages/LoginPage";
 import { NotFoundPage } from "./pages/NotFoundPage";
 import { ProfilePage } from "./pages/ProfilePage";
-import { RegisterPage } from "./pages/RegisterPage";
 import { ROUTES } from "./routes";
 
 export default function App() {
   return (
     <Routes>
       <Route path={ROUTES.home} element={<LandingPage />} />
-      <Route path={ROUTES.register} element={<RegisterPage />} />
-      <Route path={ROUTES.login} element={<LoginPage />} />
+      <Route path={ROUTES.auth} element={<AuthPage />} />
 
       <Route element={<AppLayout />}>
         <Route path={ROUTES.dashboard} element={<DashboardPage />} />

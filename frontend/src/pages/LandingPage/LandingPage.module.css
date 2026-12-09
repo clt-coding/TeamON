@@ -115,6 +115,11 @@
 .actions > button {
   min-width: 170px;
 }
+/* Hover only changes the colour: no lift, no bigger shadow. */
+.actions > button:hover {
+  transform: none;
+  box-shadow: 0 10px 30px rgba(140, 82, 255, 0.22);
+}
 .caption {
   position: absolute;
   right: 5vw;

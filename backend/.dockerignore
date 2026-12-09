@@ -1,0 +1,16 @@
+# Only go.mod, go.sum, cmd/ and internal/ are needed to build the image.
+# Keep secrets and local state out of the build context.
+.env
+.env.*
+*.pem
+*.key
+tmp/
+bin/
+*.log
+*.out
+coverage.*
+postman/
+supabase/
+.air.toml
+.golangci.yml
+README.md

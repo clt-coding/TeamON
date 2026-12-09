@@ -11,7 +11,7 @@ TeamON/
 ├── .github/
 │   ├── actions/setup-frontend/   # shared CI setup step (Node + npm ci)
 │   ├── actions/setup-backend/    # shared CI setup step (Go + go mod download)
-│   └── workflows/                # frontend-* and backend-* lint, tests, build
+│   └── workflows/                # frontend-* and backend-* lint, tests, build; backend migrate + deploy
 ├── docs/                         # project documentation
 ├── frontend/                     # React web app
 └── backend/                      # Go API + Supabase migrations
