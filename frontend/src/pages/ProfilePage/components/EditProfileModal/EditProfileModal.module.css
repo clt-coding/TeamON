@@ -6,7 +6,7 @@
   display: grid;
   place-items: center;
   padding: 24px;
-  background: rgba(3, 3, 5, 0.8);
+  background: var(--backdrop);
   backdrop-filter: blur(9px);
   animation: fade 0.2s ease;
 }
@@ -22,9 +22,9 @@
   overflow: auto;
   display: grid;
   grid-template-columns: 34% 66%;
-  border: 1px solid #393741;
-  background: #111116;
-  box-shadow: 0 35px 100px rgba(0, 0, 0, 0.8);
+  border: 1px solid var(--line-strong);
+  background: var(--surface);
+  box-shadow: var(--shadow-modal);
   animation: lift 0.25s ease;
 }
 @keyframes lift {
@@ -41,9 +41,10 @@
   height: 34px;
   display: grid;
   place-items: center;
-  border: 1px solid #46434d;
+  border: 1px solid var(--line-strong);
   border-radius: 50%;
-  background: rgba(13, 13, 17, 0.65);
+  background: var(--pill-bg);
+  color: var(--white);
   cursor: pointer;
 }
 
@@ -53,14 +54,14 @@
   flex-direction: column;
   align-items: center;
   gap: 22px;
-  background: #191820;
+  background: var(--bg-subtle);
 }
 .photo img {
   width: 170px;
   height: 170px;
   object-fit: cover;
   border-radius: 50%;
-  border: 1px solid #55515e;
+  border: 1px solid var(--line-strong);
 }
 .photoActions {
   display: flex;
@@ -89,7 +90,7 @@
   cursor: pointer;
 }
 .error {
-  color: #ff7777;
+  color: var(--danger);
   font-size: 12px;
 }
 
@@ -122,7 +123,7 @@
   width: 100%;
   margin-bottom: 18px;
   padding-bottom: 10px;
-  border-bottom: 1px solid #302f37;
+  border-bottom: 1px solid var(--line);
   color: var(--purple-light);
   font-size: 11px;
   font-weight: 700;
@@ -155,10 +156,10 @@
   align-items: center;
   gap: 8px;
   padding: 8px;
-  border: 1px solid #2a2931;
+  border: 1px solid var(--line);
   border-radius: 6px;
-  background: #141419;
-  color: #aaa7b2;
+  background: var(--surface-3);
+  color: var(--muted-strong);
   font-size: 12px;
   cursor: pointer;
 }
@@ -171,9 +172,9 @@
   height: 24px;
 }
 .roleList button.selected {
-  color: #dfd7f4;
-  border-color: #6c46b7;
-  background: #201735;
+  color: var(--purple-ink);
+  border-color: var(--purple-border);
+  background: var(--purple-tint);
 }
 .roleList button.selected .roleIcon {
   border-color: var(--purple-light);
@@ -226,8 +227,8 @@
   list-style: none;
   border: 1px solid var(--line);
   border-radius: 8px;
-  background: #16161c;
-  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.5);
+  background: var(--surface-2);
+  box-shadow: var(--shadow-card);
 }
 .rankList li {
   display: flex;
@@ -240,12 +241,12 @@
 }
 .rankList li:hover,
 .rankList li:focus-visible {
-  background: #201f28;
+  background: var(--surface-hover);
   outline: none;
 }
 .rankList li.selected {
-  background: #201735;
-  color: #dfd7f4;
+  background: var(--purple-tint);
+  color: var(--purple-ink);
 }
 
 /* Voice chat: Tak / Nie. */
@@ -256,18 +257,18 @@
 .yesNo label {
   min-width: 90px;
   padding: 10px 16px;
-  border: 1px solid #2a2931;
+  border: 1px solid var(--line);
   border-radius: 6px;
-  background: #141419;
-  color: #aaa7b2;
+  background: var(--surface-3);
+  color: var(--muted-strong);
   font-size: 13px;
   text-align: center;
   cursor: pointer;
 }
 .yesNo label.selected {
-  color: #dfd7f4;
-  border-color: #6c46b7;
-  background: #201735;
+  color: var(--purple-ink);
+  border-color: var(--purple-border);
+  background: var(--purple-tint);
 }
 .yesNo label:focus-within {
   outline: 2px solid var(--purple-light);
@@ -279,6 +280,11 @@
   pointer-events: none;
 }
 
+.formError {
+  margin: 0 0 16px;
+  color: var(--danger);
+  font-size: 13px;
+}
 .actions {
   display: flex;
   gap: 8px;

@@ -6,8 +6,8 @@ import { SearchSelect } from "../../../../components/ui/SearchSelect";
 import { COUNTRY_CODES } from "../../../../data/countries";
 import { languageName, SPOKEN_LANGUAGES } from "../../../../data/spokenLanguages";
 import { countryName, useTranslation, type TranslationKey } from "../../../../i18n";
-import { PhotoError, PHOTO_TYPES, resizeToDataUrl } from "../../../../lib/image";
-import { PLACEHOLDER_AVATAR, type PlayerEdits } from "../../../../lib/profile";
+import { ApiError, AVATAR_LIMITS } from "../../../../lib/api";
+import { PLACEHOLDER_AVATAR, type AvatarChange, type ProfileEdits } from "../../../../lib/profile";
 import type { Player } from "../../../../types";
 import { editsFromForm, formFromPlayer } from "./form";
 import { RankSelect } from "./RankSelect";
@@ -24,15 +24,26 @@ import styles from "./EditProfileModal.module.css";
 
 export interface EditProfileModalProps {
   player: Player;
-  onSave: (edits: PlayerEdits) => void;
+  /** Saves to the API; throws an ApiError when it fails, so the form can show it. */
+  onSave: (edits: ProfileEdits, avatar: AvatarChange) => Promise<void>;
   /** Closes without saving: Cancel, Esc, the close button or a backdrop click. */
   onCancel: () => void;
 }
 
-const PHOTO_ERRORS: Record<PhotoError["code"], TranslationKey> = {
-  type: "profile.editModal.error.photoType",
-  size: "profile.editModal.error.photoSize",
-  read: "profile.editModal.error.photoRead",
+// API field (ApiError.field of "invalid_field") -> form field.
+const FIELD_OF_API: Record<string, keyof EditProfileForm> = {
+  age: "age",
+  countryCode: "country",
+  bio: "bio",
+  languages: "languages",
+  positions: "positions",
+  rank: "rankDivision",
+  rankDivision: "rankDivision",
+};
+
+const PHOTO_ERRORS: Record<string, TranslationKey> = {
+  image_too_large: "profile.editModal.error.photoSize",
+  unsupported_image: "profile.editModal.error.photoType",
 };
 
 const ROMAN = ["I", "II", "III", "IV"];
@@ -42,7 +53,17 @@ export function EditProfileModal({ player, onSave, onCancel }: EditProfileModalP
   const [form, setForm] = useState(() => formFromPlayer(player));
   const [errors, setErrors] = useState<EditProfileErrors>({});
   const [photoError, setPhotoError] = useState<TranslationKey>();
+  const [formError, setFormError] = useState<TranslationKey>();
+  const [avatar, setAvatar] = useState<AvatarChange>({ type: "keep" });
+  const [preview, setPreview] = useState(player.image);
+  const [pending, setPending] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
+
+  // Free the preview of a picked photo when it changes or the form closes.
+  useEffect(() => {
+    if (!preview.startsWith("blob:")) return;
+    return () => URL.revokeObjectURL(preview);
+  }, [preview]);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -58,24 +79,48 @@ export function EditProfileModal({ player, onSave, onCancel }: EditProfileModalP
     setErrors((prev) => ({ ...prev, [field]: undefined }));
   }
 
-  async function handlePhoto(event: ChangeEvent<HTMLInputElement>) {
+  function handlePhoto(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
     event.target.value = "";
     if (!file) return;
-    setPhotoError(undefined);
-    try {
-      update("image", await resizeToDataUrl(file));
-    } catch (err) {
-      setPhotoError(PHOTO_ERRORS[err instanceof PhotoError ? err.code : "read"]);
+    if (!(AVATAR_LIMITS.types as readonly string[]).includes(file.type)) {
+      setPhotoError("profile.editModal.error.photoType");
+      return;
     }
+    if (file.size > AVATAR_LIMITS.maxBytes) {
+      setPhotoError("profile.editModal.error.photoSize");
+      return;
+    }
+    setPhotoError(undefined);
+    setAvatar({ type: "upload", file });
+    setPreview(URL.createObjectURL(file));
   }
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  function removePhoto() {
+    setPhotoError(undefined);
+    setAvatar({ type: "remove" });
+    setPreview(PLACEHOLDER_AVATAR);
+  }
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const validation = validateEditProfile(form);
     setErrors(validation);
+    setFormError(undefined);
     if (Object.keys(validation).length > 0) return;
-    onSave(editsFromForm(form));
+
+    setPending(true);
+    try {
+      await onSave(editsFromForm(form), avatar);
+    } catch (err) {
+      const code = err instanceof ApiError ? err.code : "";
+      const field = err instanceof ApiError && err.field ? FIELD_OF_API[err.field] : undefined;
+      if (field) setErrors({ [field]: "profile.editModal.error.invalidField" });
+      else if (PHOTO_ERRORS[code]) setPhotoError(PHOTO_ERRORS[code]);
+      else if (code === "network_error") setFormError("profile.editModal.error.network");
+      else setFormError("profile.editModal.error.saveFailed");
+      setPending(false);
+    }
   }
 
   const error = (field: keyof EditProfileForm) => (errors[field] ? t(errors[field]) : undefined);
@@ -83,7 +128,7 @@ export function EditProfileModal({ player, onSave, onCancel }: EditProfileModalP
   const languageOptions = SPOKEN_LANGUAGES.map((code) => ({ value: code, label: languageName(code, language) })).sort(byName);
   const countryOptions = COUNTRY_CODES.map((code) => ({ value: code, label: countryName(code, language) })).sort(byName);
   const bioLength = [...form.bio].length;
-  const hasPhoto = form.image !== PLACEHOLDER_AVATAR;
+  const hasPhoto = preview !== PLACEHOLDER_AVATAR;
 
   return (
     <div className={styles.backdrop} onMouseDown={onCancel} data-testid="modal-backdrop">
@@ -99,13 +144,13 @@ export function EditProfileModal({ player, onSave, onCancel }: EditProfileModalP
         </button>
 
         <aside className={styles.photo}>
-          <img src={form.image} alt={t("profile.editModal.photoPreview")} />
+          <img src={preview} alt={t("profile.editModal.photoPreview")} />
           <div className={styles.photoActions}>
             <input
               ref={fileRef}
               id="edit-photo"
               type="file"
-              accept={PHOTO_TYPES.join(",")}
+              accept={AVATAR_LIMITS.types.join(",")}
               className={styles.fileInput}
               onChange={handlePhoto}
               aria-label={t("profile.editModal.photoChange")}
@@ -115,7 +160,7 @@ export function EditProfileModal({ player, onSave, onCancel }: EditProfileModalP
               {t("profile.editModal.photoChange")}
             </Button>
             {hasPhoto && (
-              <button type="button" className={styles.linkButton} onClick={() => update("image", PLACEHOLDER_AVATAR)}>
+              <button type="button" className={styles.linkButton} onClick={removePhoto}>
                 {t("profile.editModal.photoRemove")}
               </button>
             )}
@@ -136,14 +181,12 @@ export function EditProfileModal({ player, onSave, onCancel }: EditProfileModalP
             <legend>{t("profile.aboutTitle")}</legend>
 
             <div className={styles.twoColumns}>
-              <Field id="edit-username" label={t("profile.editModal.nickname")} hint={t("profile.editModal.nicknameHint")} error={error("username")}>
+              <Field id="edit-username" label={t("profile.editModal.nickname")} hint={t("profile.editModal.nicknameReadOnly")}>
                 <input
                   id="edit-username"
-                  value={form.username}
-                  maxLength={32}
-                  autoComplete="username"
-                  onChange={(event) => update("username", event.target.value)}
-                  {...describedBy("edit-username", t("profile.editModal.nicknameHint"), error("username"))}
+                  value={player.username}
+                  readOnly
+                  {...describedBy("edit-username", t("profile.editModal.nicknameReadOnly"))}
                 />
               </Field>
               <Field id="edit-age" label={t("profile.editModal.age")} error={error("age")}>
@@ -281,9 +324,15 @@ export function EditProfileModal({ player, onSave, onCancel }: EditProfileModalP
             </div>
           </fieldset>
 
+          {formError && (
+            <p className={styles.formError} role="alert">
+              {t(formError)}
+            </p>
+          )}
+
           <div className={styles.actions}>
-            <Button type="submit" className={styles.primaryAction}>
-              {t("profile.editModal.save")}
+            <Button type="submit" className={styles.primaryAction} disabled={pending}>
+              {pending ? t("profile.editModal.saving") : t("profile.editModal.save")}
             </Button>
             <Button variant="secondary" onClick={onCancel}>
               {t("profile.editModal.cancel")}

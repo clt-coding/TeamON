@@ -3,7 +3,7 @@ import type { Player } from "../../../../types";
 import { editsFromForm, formFromPlayer } from "./form";
 
 describe("formFromPlayer / editsFromForm", () => {
-  it("round-trips a player's editable fields", () => {
+  it("turns a player into the form and the form into API fields", () => {
     const player: Player = { ...players[0], positions: ["Mid", "Top"] };
     const form = formFromPlayer(player);
     expect(form).toMatchObject({
@@ -15,16 +15,20 @@ describe("formFromPlayer / editsFromForm", () => {
       voiceChat: true,
     });
     expect(editsFromForm(form)).toEqual({
-      username: player.username,
       age: 22,
-      flag: "PL",
+      countryCode: "PL",
       bio: player.bio,
-      positions: ["Mid", "Top"],
       languages: player.languages,
-      voiceChat: "Discord",
-      rank: "Diamond IV",
-      image: player.image,
+      positions: ["MID", "TOP"],
+      rank: "DIAMOND",
+      rankDivision: 4,
+      voiceChat: true,
     });
+  });
+
+  it("sends empty fields as null and Master without a division", () => {
+    const form = { ...formFromPlayer(players[0]), age: "", country: "", bio: "  ", rankTier: "master" as const };
+    expect(editsFromForm(form)).toMatchObject({ age: null, countryCode: null, bio: null, rank: "MASTER", rankDivision: null });
   });
 
   it("leaves an unknown age empty and treats an unknown rank as unranked", () => {

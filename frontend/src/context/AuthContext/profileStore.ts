@@ -8,9 +8,8 @@ export interface RegistrationProfile {
   languages: string[];
 }
 
-// TEMPORARY: the backend has no player profile endpoint yet, so the profile
-// is kept in localStorage per user. Replace these two functions with API
-// calls once it exists; nothing else needs to change.
+// A copy of the sign-up form on this device. completeRegistration also saves
+// it to the API; this copy fills the profile when that save failed.
 const key = (userId: string) => `teamon.profile.${userId}`;
 
 export async function saveProfile(userId: string, profile: RegistrationProfile): Promise<void> {

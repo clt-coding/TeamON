@@ -1,14 +1,13 @@
+import { toProfileInput } from "../api";
 import { NO_VOICE_CHAT } from "../../data/voiceChat";
-import { players } from "../../data/players.mock";
 import { testProfile, testUser } from "../../test/session";
 import {
-  applyEdits,
   formatRank,
+  mergeProfileEdits,
   parseRank,
   PLACEHOLDER_AVATAR,
   toPlayer,
-  toProfileUpdate,
-  type PlayerEdits,
+  type ProfileEdits,
 } from "./toPlayer";
 
 describe("formatRank / parseRank", () => {
@@ -42,8 +41,13 @@ describe("toPlayer", () => {
     expect(player.games[0].rank).toBe("Gold II");
   });
 
+  it("uses the avatar URL as the photo", () => {
+    const url = "http://localhost:8080/api/v1/avatars/a1";
+    expect(toPlayer({ ...testProfile, avatarUrl: url }).image).toBe(url);
+  });
+
   it("falls back to the account and sign-up data without a profile", () => {
-    const player = toPlayer(null, testUser, { age: 19, country: "DE", languages: ["DE"] });
+    const player = toPlayer(null, testUser, { discordTag: "k", age: 19, country: "DE", languages: ["DE"] });
     expect(player).toMatchObject({
       username: "kasia_top",
       age: 19,
@@ -55,44 +59,45 @@ describe("toPlayer", () => {
     });
   });
 
-  it("maps text-only voice chat to 'no voice chat'", () => {
-    expect(toPlayer({ ...testProfile, voiceChat: "TEXT_ONLY" }, testUser).voiceChat).toBe(NO_VOICE_CHAT);
+  it("maps text-only voice chat to 'no voice chat' and ANY to voice chat", () => {
+    expect(toPlayer({ ...testProfile, voiceChat: "TEXT_ONLY" }).voiceChat).toBe(NO_VOICE_CHAT);
+    expect(toPlayer({ ...testProfile, voiceChat: "ANY" }).voiceChat).toBe("Discord");
   });
 });
 
-describe("applyEdits / toProfileUpdate", () => {
-  const edits: PlayerEdits = {
-    username: "nowy_nick",
+describe("mergeProfileEdits", () => {
+  const edits: ProfileEdits = {
     age: 25,
-    flag: "DE",
-    bio: "",
-    positions: ["Support", "Bot"],
+    countryCode: "DE",
+    bio: null,
     languages: ["EN"],
-    voiceChat: NO_VOICE_CHAT,
-    rank: "Diamond IV",
-    image: "data:image/webp;base64,AAA",
+    positions: ["SUPPORT", "BOT"],
+    rank: "DIAMOND",
+    rankDivision: 4,
+    voiceChat: false,
   };
 
-  it("puts the edits on top of the player and updates the game rank", () => {
-    const player = applyEdits(players[0], edits);
-    expect(player).toMatchObject(edits);
-    expect(player.games[0].rank).toBe("Diamond IV");
-    expect(applyEdits(players[0], null)).toBe(players[0]);
-  });
-
-  it("turns edits into the API shape", () => {
-    expect(toProfileUpdate(edits)).toEqual({
-      username: "nowy_nick",
+  it("keeps the fields the form doesn't show and replaces the rest", () => {
+    const merged = mergeProfileEdits(toProfileInput(testProfile), edits);
+    expect(merged).toEqual({
+      ...toProfileInput(testProfile),
       age: 25,
       countryCode: "DE",
       bio: null,
-      positions: ["SUPPORT", "BOT"],
       languages: ["EN"],
-      voiceChat: "TEXT_ONLY",
+      positions: ["SUPPORT", "BOT"],
       rank: "DIAMOND",
       rankDivision: 4,
-      avatarUrl: "data:image/webp;base64,AAA",
+      voiceChat: "TEXT_ONLY",
     });
-    expect(toProfileUpdate({ ...edits, image: PLACEHOLDER_AVATAR }).avatarUrl).toBeNull();
+    expect(merged.discord).toBe("kasia");
+  });
+
+  it("keeps the saved voice chat preference when the answer didn't change", () => {
+    const base = { ...toProfileInput(testProfile), voiceChat: "ANY" as const };
+    expect(mergeProfileEdits(base, { ...edits, voiceChat: true }).voiceChat).toBe("ANY");
+    expect(mergeProfileEdits(base, { ...edits, voiceChat: false }).voiceChat).toBe("TEXT_ONLY");
+    const textOnly = { ...base, voiceChat: "TEXT_ONLY" as const };
+    expect(mergeProfileEdits(textOnly, { ...edits, voiceChat: true }).voiceChat).toBe("VOICE");
   });
 });

@@ -1,18 +1,24 @@
 import { useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { useAuth } from "../AuthContext";
-import { getMyProfile, type PlayerProfile } from "../../lib/api";
-import { applyEdits, toPlayer, type PlayerEdits } from "../../lib/profile";
+import {
+  deleteAvatar,
+  getMyProfile,
+  toProfileInput,
+  updateMyProfile,
+  uploadAvatar,
+  type PlayerProfile,
+  type ProfileInput,
+} from "../../lib/api";
+import { mergeProfileEdits, toPlayer, type AvatarChange, type ProfileEdits } from "../../lib/profile";
 import { MyProfileContext, type MyProfileStatus } from "./context";
-import { loadEdits, saveEdits as storeEdits } from "./editsStore";
 
 type Loaded = { userId: string; profile: PlayerProfile | null; failed: boolean };
 
-/** Loads the signed-in player's profile and keeps their edits. */
+/** Loads the signed-in player's profile and saves their edits. */
 export function MyProfileProvider({ children }: { children: ReactNode }) {
   const { status: authStatus, user, profile: registration } = useAuth();
   const [loaded, setLoaded] = useState<Loaded | null>(null);
-  const [edits, setEdits] = useState<Record<string, PlayerEdits>>({});
 
   const userId = authStatus === "signedIn" && user?.registrationComplete ? user.id : null;
 
@@ -31,21 +37,31 @@ export function MyProfileProvider({ children }: { children: ReactNode }) {
   const current = userId && loaded?.userId === userId ? loaded : null;
 
   const player = useMemo(() => {
-    if (!userId || !user || !current) return null;
-    return applyEdits(toPlayer(current.profile, user, registration), edits[userId] ?? loadEdits(userId));
-  }, [userId, user, current, registration, edits]);
+    if (!user || !current) return null;
+    return toPlayer(current.profile, user, registration);
+  }, [user, current, registration]);
 
   const status: MyProfileStatus = !userId ? "signedOut" : !current ? "loading" : current.failed ? "error" : "ready";
 
-  function saveEdits(next: PlayerEdits) {
+  async function saveProfile(edits: ProfileEdits, avatar: AvatarChange) {
     if (!userId) return;
-    // TODO: call updateMyProfile(toProfileUpdate(next)) once PUT /api/v1/me/profile exists.
-    storeEdits(userId, next);
-    setEdits((prev) => ({ ...prev, [userId]: next }));
+    const base: ProfileInput = current?.profile
+      ? toProfileInput(current.profile)
+      : { ...toProfileInput(null), discord: registration?.discordTag || null };
+
+    const keep = (profile: PlayerProfile) => setLoaded({ userId, profile, failed: false });
+    const saved = await updateMyProfile(mergeProfileEdits(base, edits));
+    keep(saved);
+
+    if (avatar.type === "upload") keep({ ...saved, avatarUrl: await uploadAvatar(avatar.file) });
+    else if (avatar.type === "remove") {
+      await deleteAvatar();
+      keep({ ...saved, avatarUrl: null });
+    }
   }
 
   return (
-    <MyProfileContext.Provider value={{ status, player, saveEdits }}>
+    <MyProfileContext.Provider value={{ status, player, profile: current?.profile ?? null, saveProfile }}>
       {children}
     </MyProfileContext.Provider>
   );

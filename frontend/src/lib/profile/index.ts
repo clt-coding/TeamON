@@ -1,13 +1,13 @@
 export {
   PLACEHOLDER_AVATAR,
   VOICE_CHAT,
-  applyEdits,
   formatRank,
+  mergeProfileEdits,
   parseRank,
   positionFromApi,
   positionToApi,
   toPlayer,
-  toProfileUpdate,
+  usesVoiceChat,
   voiceChatFromApi,
 } from "./toPlayer";
-export type { PlayerEdits } from "./toPlayer";
+export type { AvatarChange, ProfileEdits, Registration } from "./toPlayer";

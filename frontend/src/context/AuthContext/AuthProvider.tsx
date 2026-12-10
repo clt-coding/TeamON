@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
-import { logout, refresh, register } from "../../lib/api";
+import { logout, refresh, register, toProfileInput, updateMyProfile } from "../../lib/api";
 import type { AuthResponse, RegisterInput, User } from "../../lib/api";
 import { AuthContext, type AuthStatus } from "./context";
 import { loadProfile, saveProfile, type RegistrationProfile } from "./profileStore";
@@ -60,6 +60,18 @@ export function AuthProvider({
   async function completeRegistration(input: RegisterInput, playerProfile: RegistrationProfile) {
     const res = await register(input);
     await saveProfile(res.user.id, playerProfile);
+    try {
+      await updateMyProfile({
+        ...toProfileInput(null),
+        discord: playerProfile.discordTag,
+        age: playerProfile.age,
+        countryCode: playerProfile.country,
+        languages: playerProfile.languages,
+      });
+    } catch {
+      // The account exists either way; the local copy fills the profile until
+      // the player saves it from the edit form.
+    }
     setSignedIn(res.user);
   }
 

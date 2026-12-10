@@ -1,7 +1,6 @@
 import { validateEditProfile, type EditProfileForm } from "./validation";
 
 const valid: EditProfileForm = {
-  username: "kasia_top",
   age: "21",
   country: "PL",
   bio: "Hej",
@@ -10,7 +9,6 @@ const valid: EditProfileForm = {
   rankTier: "gold",
   rankDivision: "2",
   voiceChat: true,
-  image: "/avatar-placeholder.svg",
 };
 
 describe("validateEditProfile", () => {
@@ -18,18 +16,12 @@ describe("validateEditProfile", () => {
     expect(validateEditProfile(valid)).toEqual({});
   });
 
-  it("requires a nickname in the backend format", () => {
-    expect(validateEditProfile({ ...valid, username: "  " }).username).toBe("profile.editModal.error.nicknameRequired");
-    expect(validateEditProfile({ ...valid, username: "ab" }).username).toBe("profile.editModal.error.nicknameFormat");
-    expect(validateEditProfile({ ...valid, username: "zła nazwa" }).username).toBe("profile.editModal.error.nicknameFormat");
-    expect(validateEditProfile({ ...valid, username: "a".repeat(33) }).username).toBe("profile.editModal.error.nicknameFormat");
-  });
-
-  it("requires an age from 13 to 100", () => {
-    for (const age of ["", "12", "101", "20.5"]) {
+  it("takes no age, or an age from 13 to 100", () => {
+    expect(validateEditProfile({ ...valid, age: "" }).age).toBeUndefined();
+    expect(validateEditProfile({ ...valid, age: "13" }).age).toBeUndefined();
+    for (const age of ["12", "101", "20.5"]) {
       expect(validateEditProfile({ ...valid, age }).age).toBe("profile.editModal.error.age");
     }
-    expect(validateEditProfile({ ...valid, age: "13" }).age).toBeUndefined();
   });
 
   it("limits the bio to 1000 characters", () => {
@@ -37,8 +29,10 @@ describe("validateEditProfile", () => {
     expect(validateEditProfile({ ...valid, bio: "a".repeat(1001) }).bio).toBe("profile.editModal.error.bioLength");
   });
 
-  it("requires a language", () => {
+  it("takes 1 to 10 languages", () => {
     expect(validateEditProfile({ ...valid, languages: [] }).languages).toBe("profile.editModal.error.languagesRequired");
+    const eleven = ["PL", "EN", "DE", "FR", "ES", "IT", "PT", "NL", "CS", "SK", "UK"];
+    expect(validateEditProfile({ ...valid, languages: eleven }).languages).toBe("profile.editModal.error.languagesTooMany");
   });
 
   it("takes 1 to 4 roles, or all five (Fill)", () => {

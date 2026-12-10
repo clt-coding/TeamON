@@ -18,6 +18,7 @@ import { OpenListings } from "./components/OpenListings";
 import { ProfileHeader } from "./components/ProfileHeader";
 import { ProfilePanel } from "./components/ProfilePanel";
 import styles from "./ProfilePage.module.css";
+import { usePlayerProfile } from "./usePlayerProfile";
 
 export function ProfilePage() {
   const { username = "" } = useParams();
@@ -25,7 +26,7 @@ export function ProfilePage() {
   const { t, language } = useTranslation();
   const [selected, setSelected] = useState<Player | null>(null);
   const [editing, setEditing] = useState(false);
-  const { status: authStatus } = useAuth();
+  const { status: authStatus, user } = useAuth();
   const myProfile = useMyProfile();
 
   const isMe = username === "me";
@@ -33,10 +34,15 @@ export function ProfilePage() {
     myProfile.player !== null &&
     (isMe || username.toLowerCase() === myProfile.player.username.toLowerCase());
 
+  // Other players come from the API (it needs a finished sign-up); the
+  // dashboard's mock players stay as a fallback until it lists real ones.
+  const canAskApi = Boolean(user?.registrationComplete) && !isMe && !isOwnProfile;
+  const other = usePlayerProfile(username, canAskApi);
+
   if (isMe && authStatus === "signedOut") return <Navigate to={ROUTES.auth} replace />;
 
-  const player = isOwnProfile ? myProfile.player : findPlayerByUsername(username);
-  const loading = authStatus === "loading" || myProfile.status === "loading";
+  const player = isOwnProfile ? myProfile.player : (other.player ?? findPlayerByUsername(username));
+  const loading = authStatus === "loading" || myProfile.status === "loading" || other.loading;
 
   if (!player) {
     if (isMe || loading) {
@@ -149,7 +155,7 @@ export function ProfilePage() {
       <OpenListings
         title={isOwnProfile ? t("profile.myListings") : t("openListings.title")}
         listings={player.title ? [player] : []}
-        emptyText={t("profile.noListings")}
+        emptyText={isOwnProfile ? t("profile.noListings") : t("profile.noListingsOther")}
         onOpen={setSelected}
       />
 
@@ -160,8 +166,8 @@ export function ProfilePage() {
       {editing && isOwnProfile && (
         <EditProfileModal
           player={player}
-          onSave={(edits) => {
-            myProfile.saveEdits(edits);
+          onSave={async (edits, avatar) => {
+            await myProfile.saveProfile(edits, avatar);
             setEditing(false);
           }}
           onCancel={() => setEditing(false)}

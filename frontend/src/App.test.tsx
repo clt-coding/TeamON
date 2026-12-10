@@ -107,8 +107,10 @@ describe("App theme switch", () => {
     await userEvent.click(screen.getByRole("button", { name: "Jasny motyw" }));
     expect(document.documentElement.dataset.theme).toBe("light");
 
-    // Navigate to profile page and verify theme persists across routes
-    await userEvent.click(screen.getByRole("link", { name: "Mój profil: Nyxie" }));
+    // Navigate to a profile page and verify theme persists across routes
+    await userEvent.click(screen.getByRole("button", { name: /Zdjęcie profilowe Vexon/ }));
+    await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Zobacz profil" }));
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Vexon");
     expect(document.documentElement.dataset.theme).toBe("light");
 
     await userEvent.click(screen.getByRole("button", { name: "Ciemny motyw" }));

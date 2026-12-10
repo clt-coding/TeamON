@@ -1,7 +1,8 @@
-// Maps the API profile (uppercase enums, separate rank division) to the UI
-// Player shape (title case, "Gold II") and back.
+// Maps API profiles (uppercase enums, separate rank division) to the UI
+// Player shape (title case, "Gold II"), and the edit form's values back to
+// the API's ProfileInput.
 import { NO_VOICE_CHAT } from "../../data/voiceChat";
-import type { LolPosition, LolRank, PlayerProfile, User, VoiceChatPref } from "../api";
+import type { LolPosition, LolRank, ProfileInput, PublicPlayerProfile, VoiceChatPref } from "../api";
 import type { Player, Position } from "../../types";
 
 /** Shown when the player has no photo yet. */
@@ -32,36 +33,38 @@ export function parseRank(value: string): { rank: LolRank | null; division: numb
   return { rank: tier.toUpperCase() as LolRank, division: index >= 0 ? index + 1 : null };
 }
 
-export const voiceChatFromApi = (pref: VoiceChatPref) =>
-  pref === "TEXT_ONLY" ? NO_VOICE_CHAT : VOICE_CHAT;
+/** "ANY" (no preference) counts as voice chat, like on listings. */
+export const usesVoiceChat = (pref: VoiceChatPref) => pref !== "TEXT_ONLY";
 
-/** What the sign-up form saved locally (see context/AuthContext/profileStore). */
-type Registration = { age: number; country: string; languages: string[] };
+export const voiceChatFromApi = (pref: VoiceChatPref) => (usesVoiceChat(pref) ? VOICE_CHAT : NO_VOICE_CHAT);
+
+/** What the sign-up form saved on this device (see context/AuthContext/profileStore). */
+export type Registration = { discordTag: string; age: number; country: string; languages: string[] };
 
 /**
- * The signed-in player as a UI Player. Uses the API profile when there is one,
- * else what the registration form saved locally.
+ * A player's profile as a UI Player. Without a saved profile it uses the
+ * account (username) and what the sign-up form kept on this device.
  */
 export function toPlayer(
-  profile: PlayerProfile | null,
-  user: User,
+  profile: PublicPlayerProfile | null,
+  account: { username: string | null; createdAt: string } | null = null,
   registration: Registration | null = null,
 ): Player {
   const rank = formatRank(profile?.rank ?? null, profile?.rankDivision ?? null);
   return {
-    // UI ids are numbers for the mock data; the signed-in player is never in that list.
+    // UI ids are numbers for the mock data; API players are never in that list.
     id: 0,
-    username: profile?.username ?? user.username ?? "",
+    username: profile?.username ?? account?.username ?? "",
     age: profile?.age ?? registration?.age ?? 0,
     flag: profile?.countryCode ?? registration?.country ?? "",
     languages: profile?.languages.length ? profile.languages : (registration?.languages ?? []),
     positions: (profile?.positions ?? []).map(positionFromApi),
     gameModes: [],
-    postedAt: profile?.updatedAt ?? user.createdAt,
+    postedAt: profile?.updatedAt ?? account?.createdAt ?? "",
     rank,
     title: "",
     description: "",
-    image: PLACEHOLDER_AVATAR,
+    image: profile?.avatarUrl ?? PLACEHOLDER_AVATAR,
     online: true,
     yearsPlaying: profile?.yearsPlaying ?? 0,
     voiceChat: voiceChatFromApi(profile?.voiceChat ?? "ANY"),
@@ -72,37 +75,28 @@ export function toPlayer(
   };
 }
 
-/** Fields of the profile the edit form can change. */
-export type PlayerEdits = Pick<
-  Player,
-  "username" | "age" | "flag" | "bio" | "positions" | "languages" | "voiceChat" | "rank" | "image"
->;
+/** A new photo, no photo, or the current one. */
+export type AvatarChange = { type: "keep" } | { type: "upload"; file: File } | { type: "remove" };
 
-/** The player with the edits on top; the games list follows the new rank. */
-export function applyEdits(player: Player, edits: PlayerEdits | null): Player {
-  if (!edits) return player;
-  return {
-    ...player,
-    ...edits,
-    games: player.games.map((game) =>
-      game.name === "League of Legends" ? { ...game, rank: edits.rank } : game,
-    ),
-  };
-}
+/** The fields the edit form changes, in API form. */
+export type ProfileEdits = Pick<
+  ProfileInput,
+  "age" | "countryCode" | "bio" | "languages" | "positions" | "rank" | "rankDivision"
+> & {
+  /** Yes / no; see mergeProfileEdits for how it maps to VoiceChatPref. */
+  voiceChat: boolean;
+};
 
-/** The edits in API form, for PUT /api/v1/me/profile once the backend has it. */
-export function toProfileUpdate(edits: PlayerEdits) {
-  const { rank, division } = parseRank(edits.rank);
+/**
+ * The whole ProfileInput to save: `base` (the saved profile, so fields the
+ * form doesn't show, like Discord, stay as they are) with the edits on top.
+ * An unchanged voice chat answer keeps the saved preference (e.g. ANY).
+ */
+export function mergeProfileEdits(base: ProfileInput, edits: ProfileEdits): ProfileInput {
+  const { voiceChat, ...fields } = edits;
   return {
-    username: edits.username,
-    age: edits.age || null,
-    countryCode: edits.flag || null,
-    bio: edits.bio || null,
-    positions: edits.positions.map(positionToApi),
-    languages: edits.languages,
-    voiceChat: (edits.voiceChat === NO_VOICE_CHAT ? "TEXT_ONLY" : "VOICE") as VoiceChatPref,
-    rank,
-    rankDivision: division,
-    avatarUrl: edits.image === PLACEHOLDER_AVATAR ? null : edits.image,
+    ...base,
+    ...fields,
+    voiceChat: voiceChat === usesVoiceChat(base.voiceChat) ? base.voiceChat : voiceChat ? "VOICE" : "TEXT_ONLY",
   };
 }
