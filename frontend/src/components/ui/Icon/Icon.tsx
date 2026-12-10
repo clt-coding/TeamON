@@ -11,7 +11,9 @@ export type IconName =
   | "arrow"
   | "game"
   | "globe"
-  | "edit";
+  | "edit"
+  | "sun"
+  | "moon";
 
 const paths: Record<IconName, ReactNode> = {
   search: (
@@ -63,6 +65,13 @@ const paths: Record<IconName, ReactNode> = {
     </>
   ),
   edit: <path d="M4 20h4L19 9l-4-4L4 16v4ZM14 6l4 4" />,
+  sun: (
+    <>
+      <circle cx="12" cy="12" r="4" />
+      <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41" />
+    </>
+  ),
+  moon: <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79Z" />,
 };
 
 export function Icon({ name, size = 20 }: { name: IconName; size?: number }) {

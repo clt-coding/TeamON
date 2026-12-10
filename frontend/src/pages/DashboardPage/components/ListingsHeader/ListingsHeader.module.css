@@ -12,7 +12,7 @@
 }
 .header p {
   margin: 10px 0 0;
-  color: #777480;
+  color: var(--muted);
   font-size: 11px;
 }
 .searchBox {
@@ -22,9 +22,10 @@
   align-items: center;
   padding: 11px 14px;
   border: 1px solid #2e2d35;
-  background: #111116;
   border-radius: 3px;
-  color: #65626d;
+  border-color: var(--line);
+  background: var(--surface);
+  color: var(--muted-dim);
 }
 .searchBox input {
   width: 100%;

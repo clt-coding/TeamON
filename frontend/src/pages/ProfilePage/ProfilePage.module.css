@@ -7,7 +7,7 @@
   padding: 0;
   border: 0;
   background: none;
-  color: #777480;
+  color: var(--muted);
   font-size: 8px;
   font-weight: 700;
   letter-spacing: 0.13em;
@@ -35,9 +35,10 @@
   padding: 8px 12px;
   border: 1px solid #37353e;
   border-radius: 99px;
-  color: #aaa7b2;
   font-size: 9px;
   font-weight: 500;
+  border-color: var(--line);
+  color: var(--muted-strong);
 }
 .gameRow {
   display: flex;
@@ -50,7 +51,7 @@
   display: grid;
   place-items: center;
   border-radius: 5px;
-  background: #2a1c49;
+  background: var(--purple-tint-strong);
   color: var(--purple-light);
   font-size: 11px;
   font-weight: 700;
@@ -69,7 +70,7 @@
 }
 .gameRow > b {
   margin-left: auto;
-  color: #6f6c77;
+  color: var(--muted-dim);
   font-size: 10px;
 }
 

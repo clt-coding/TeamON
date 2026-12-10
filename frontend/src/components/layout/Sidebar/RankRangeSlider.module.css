@@ -3,7 +3,7 @@
 }
 .value {
   margin: -4px 0 14px;
-  color: #c9c5d4;
+  color: var(--muted-strong);
   font-size: 11px;
 }
 .track {
@@ -22,7 +22,7 @@
 .track::before {
   left: calc(var(--thumb) / 2);
   right: calc(var(--thumb) / 2);
-  background: #2c2b33;
+  background: var(--line);
 }
 .fill {
   background: var(--purple-light);
@@ -45,7 +45,7 @@
 .track input::-webkit-slider-thumb {
   width: var(--thumb);
   height: var(--thumb);
-  border: 2px solid #0e0e12;
+  border: 2px solid var(--bg-subtle);
   border-radius: 50%;
   background: var(--purple-light);
   pointer-events: auto;
@@ -55,17 +55,17 @@
 .track input::-moz-range-thumb {
   width: var(--thumb);
   height: var(--thumb);
-  border: 2px solid #0e0e12;
+  border: 2px solid var(--bg-subtle);
   border-radius: 50%;
   background: var(--purple-light);
   pointer-events: auto;
   cursor: grab;
 }
 .track input:focus-visible::-webkit-slider-thumb {
-  box-shadow: 0 0 0 3px #4b2f86;
+  box-shadow: 0 0 0 3px var(--purple-tint-strong);
 }
 .track input:focus-visible::-moz-range-thumb {
-  box-shadow: 0 0 0 3px #4b2f86;
+  box-shadow: 0 0 0 3px var(--purple-tint-strong);
 }
 .emblems {
   position: relative;

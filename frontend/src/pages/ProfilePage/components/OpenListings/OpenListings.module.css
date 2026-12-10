@@ -6,7 +6,7 @@
 }
 .heading span,
 .copy > span {
-  color: #716d79;
+  color: var(--muted-dim);
   font-size: 8px;
   font-weight: 700;
   letter-spacing: 0.14em;
@@ -19,14 +19,14 @@
 .heading > b {
   font-size: 55px;
   line-height: 0.8;
-  color: #28262f;
+  color: var(--line-strong);
 }
 
 .listing {
   display: grid;
   grid-template-columns: 310px 1fr;
   border: 1px solid var(--line);
-  background: #111116;
+  background: var(--surface);
 }
 .listing + .listing {
   margin-top: 12px;
@@ -51,7 +51,7 @@
 .copy p {
   max-width: 580px;
   margin: 0 0 22px;
-  color: #92909a;
+  color: var(--muted);
   font-size: 11px;
   line-height: 1.7;
 }

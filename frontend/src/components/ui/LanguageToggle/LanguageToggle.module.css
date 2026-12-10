@@ -2,7 +2,7 @@
   display: flex;
   padding: 3px;
   border: 1px solid var(--line);
-  background: rgba(11, 11, 14, 0.75);
+  background: var(--pill-bg);
   border-radius: 99px;
 }
 .toggle button {
@@ -11,12 +11,12 @@
   padding: 7px 9px;
   border-radius: 99px;
   background: none;
-  color: #777582;
+  color: var(--muted);
   font-size: 11px;
   font-weight: 700;
   cursor: pointer;
 }
 .toggle button.active {
   background: var(--white);
-  color: #09090c;
+  color: var(--surface);
 }

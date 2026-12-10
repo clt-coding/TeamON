@@ -120,7 +120,7 @@
 
 .field > input[aria-invalid="true"],
 .field > select[aria-invalid="true"] {
-  border-color: #ef6262;
+  border-color: var(--danger-border);
 }
 
 .field small {
@@ -136,7 +136,7 @@
 }
 
 .error {
-  color: #ff7777;
+  color: var(--danger);
   font-size: 12px;
 }
 
@@ -146,7 +146,7 @@
   border: none;
   border-radius: 9px;
   background: var(--purple);
-  color: white;
+  color: var(--on-purple);
   font-weight: 700;
   cursor: pointer;
   transition: background 0.2s;

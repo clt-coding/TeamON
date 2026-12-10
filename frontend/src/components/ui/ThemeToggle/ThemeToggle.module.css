@@ -1,0 +1,26 @@
+.toggle {
+  display: flex;
+  padding: 3px;
+  border: 1px solid var(--line);
+  background: var(--pill-bg);
+  border-radius: 99px;
+}
+.toggle button {
+  border: 0;
+  width: 30px;
+  height: 27px;
+  display: grid;
+  place-items: center;
+  border-radius: 99px;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+.toggle button:hover {
+  color: var(--white);
+}
+.toggle button.active {
+  background: var(--white);
+  color: var(--surface);
+}

@@ -1,7 +1,7 @@
 import { act, renderHook } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { AppProvider } from "./AppContext";
-import { LANGUAGE_STORAGE_KEY } from "./context";
+import { LANGUAGE_STORAGE_KEY, THEME_STORAGE_KEY } from "./context";
 import { useApp } from "./useApp";
 
 const wrapper = ({ children }: { children: ReactNode }) => (
@@ -42,5 +42,37 @@ describe("AppContext", () => {
     expect(() => renderHook(() => useApp())).toThrow(
       "useApp must be used within an AppProvider",
     );
+  });
+  it("defaults to dark theme when prefers-color-scheme is not light", () => {
+    const { result } = renderHook(() => useApp(), { wrapper });
+    expect(result.current.theme).toBe("dark");
+    expect(document.documentElement.dataset.theme).toBe("dark");
+  });
+
+  it("follows prefers-color-scheme: light on first visit when no theme is stored", () => {
+    vi.stubGlobal(
+      "matchMedia",
+      vi.fn().mockImplementation((query: string) => ({
+        matches: query === "(prefers-color-scheme: light)",
+        media: query,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      })),
+    );
+    const { result } = renderHook(() => useApp(), { wrapper });
+    expect(result.current.theme).toBe("light");
+    expect(document.documentElement.dataset.theme).toBe("light");
+    vi.unstubAllGlobals();
+  });
+
+  it("remembers the chosen theme across mounts", () => {
+    const first = renderHook(() => useApp(), { wrapper });
+    act(() => first.result.current.setTheme("light"));
+    expect(localStorage.getItem(THEME_STORAGE_KEY)).toBe("light");
+    expect(document.documentElement.dataset.theme).toBe("light");
+    first.unmount();
+
+    const { result } = renderHook(() => useApp(), { wrapper });
+    expect(result.current.theme).toBe("light");
   });
 });

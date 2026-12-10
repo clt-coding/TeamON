@@ -5,7 +5,7 @@
   display: grid;
   place-items: center;
   padding: 24px;
-  background: rgba(3, 3, 5, 0.8);
+  background: var(--backdrop);
   backdrop-filter: blur(9px);
   animation: fade 0.2s ease;
 }
@@ -22,9 +22,10 @@
   display: grid;
   grid-template-columns: 34% 66%;
   border: 1px solid #393741;
-  background: #111116;
-  box-shadow: 0 35px 100px rgba(0, 0, 0, 0.8);
   animation: lift 0.25s ease;
+  border-color: var(--line-strong);
+  background: var(--surface);
+  box-shadow: var(--shadow-modal);
 }
 @keyframes lift {
   from {
@@ -42,8 +43,10 @@
   place-items: center;
   border: 1px solid #46434d;
   border-radius: 50%;
-  background: rgba(13, 13, 17, 0.65);
   cursor: pointer;
+  border-color: var(--line-strong);
+  background: var(--pill-bg);
+  color: var(--white);
 }
 
 .user {
@@ -52,7 +55,7 @@
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
-  background: #191820;
+  background: var(--surface-2);
   position: relative;
   overflow: hidden;
 }
@@ -60,7 +63,7 @@
   content: "";
   position: absolute;
   inset: 20% 0 0;
-  background: linear-gradient(transparent, #121217 90%);
+  background: linear-gradient(transparent, rgba(12, 12, 16, 0.92) 90%);
 }
 .user > img {
   position: absolute;
@@ -77,9 +80,10 @@
 .user h3 {
   font-size: 25px;
   margin: 8px 0;
+  color: #f7f5fb;
 }
 .user p {
-  color: #aaa7b2;
+  color: #d4d0df;
   font-size: 10px;
 }
 .onlineLabel {
@@ -110,7 +114,7 @@
   letter-spacing: -0.045em;
 }
 .content > p {
-  color: #9f9ca7;
+  color: var(--muted);
   font-size: 12px;
   line-height: 1.7;
 }
@@ -121,6 +125,7 @@
   margin: 28px 0;
   border-top: 1px solid #302f37;
   border-bottom: 1px solid #302f37;
+  border-color: var(--line);
 }
 .statGrid > div {
   padding: 18px 8px;
@@ -128,6 +133,7 @@
   gap: 5px;
   justify-items: start;
   border-right: 1px solid #302f37;
+  border-color: var(--line);
 }
 .statGrid > div:last-child {
   border: 0;
@@ -138,7 +144,7 @@
   height: 19px;
 }
 .statGrid span:not(.rankGem) {
-  color: #6f6c77;
+  color: var(--muted-dim);
   font-size: 7px;
   letter-spacing: 0.12em;
 }
@@ -156,7 +162,7 @@
 .champions > span {
   flex-basis: 100%;
   margin-bottom: 4px;
-  color: #6f6c77;
+  color: var(--muted-dim);
   font-size: 7px;
   letter-spacing: 0.12em;
 }
@@ -167,8 +173,9 @@
   padding: 5px 9px 5px 5px;
   border: 1px solid #302f37;
   border-radius: 99px;
-  color: #aaa7b2;
+  color: var(--muted-strong);
   font-size: 9px;
+  border-color: var(--line);
 }
 .champions b {
   display: grid;
@@ -176,8 +183,8 @@
   width: 23px;
   height: 23px;
   border-radius: 50%;
-  background: #4b3579;
-  color: white;
+  background: var(--purple-tint-strong);
+  color: var(--purple-ink);
   font-size: 7px;
 }
 

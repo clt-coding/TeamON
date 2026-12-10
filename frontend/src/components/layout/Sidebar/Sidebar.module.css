@@ -3,7 +3,7 @@
   flex: 0 0 258px;
   min-height: 0;
   border-right: 1px solid var(--line);
-  background: #0e0e12;
+  background: var(--bg-subtle);
   transition: flex-basis 0.25s;
 }
 .sidebar.collapsed {
@@ -19,6 +19,7 @@
 .top {
   flex: none;
   padding: 38px 26px 0;
+  border-color: var(--line-subtle);
   border-bottom: 1px solid #25242c;
 }
 .scroll {
@@ -27,7 +28,7 @@
   padding: 0 26px 38px;
   overflow-y: auto;
   scrollbar-width: thin;
-  scrollbar-color: #2e2d36 transparent;
+  scrollbar-color: var(--scrollbar-thumb) transparent;
 }
 .collapseButton {
   position: absolute;
@@ -40,7 +41,7 @@
   place-items: center;
   border-radius: 50%;
   border: 1px solid var(--line);
-  background: #141419;
+  background: var(--surface-3);
   cursor: pointer;
 }
 .collapsed .collapseButton svg {
@@ -51,7 +52,7 @@
   align-items: center;
   gap: 18px;
   flex-direction: column;
-  color: #8f8c98;
+  color: var(--muted);
 }
 .collapsedLabel .badge {
   color: var(--purple-light);
@@ -65,7 +66,7 @@
 }
 .heading > span,
 .filterGroup > label {
-  color: #6f6c78;
+  color: var(--muted-dim);
   font-size: 8px;
   font-weight: 700;
   letter-spacing: 0.17em;
@@ -79,7 +80,7 @@
   display: grid;
   grid-template-columns: 1fr 1fr;
   padding: 3px;
-  background: #17171c;
+  background: var(--surface-2);
   border-radius: 4px;
   margin-bottom: 34px;
 }
@@ -91,19 +92,20 @@
   gap: 5px;
   border: 0;
   background: transparent;
-  color: #76737e;
+  color: var(--muted);
   border-radius: 3px;
   font-size: 10px;
   cursor: pointer;
 }
 .searchType button.active {
-  background: #2a1b4d;
-  color: #c5aeff;
+  background: var(--purple-tint-strong);
+  color: var(--purple-ink);
 }
 
 .filterGroup {
   padding: 23px 0;
   border-top: 1px solid #25242c;
+  border-color: var(--line-subtle);
 }
 .filterGroup > label {
   display: flex;
@@ -123,10 +125,11 @@
   align-items: center;
   gap: 8px;
   border: 1px solid #2a2931;
-  background: #141419;
+  border-color: var(--line);
+  background: var(--surface-3);
+  color: var(--muted-strong);
   padding: 8px;
   border-radius: 3px;
-  color: #8d8a96;
   font-size: 10px;
   cursor: pointer;
 }
@@ -140,9 +143,9 @@
   padding: 9px 6px;
 }
 .positionList button.selected {
-  color: #dfd7f4;
-  border-color: #6c46b7;
-  background: #201735;
+  color: var(--purple-ink);
+  border-color: var(--purple-border);
+  background: var(--purple-tint);
 }
 .positionList button.selected .roleIcon {
   border-color: var(--purple-light);
@@ -153,9 +156,10 @@
   padding: 10px;
   border: 1px solid #2a2931;
   border-radius: 3px;
-  background: #141419;
-  color: #aaa7b2;
   font-size: 10px;
+  border-color: var(--line);
+  background: var(--surface-3);
+  color: var(--muted-strong);
 }
 .voiceFilter div {
   display: grid;
@@ -164,15 +168,16 @@
 .voiceFilter button {
   border: 1px solid #2a2931;
   padding: 9px;
-  background: #141419;
-  color: #777480;
   font-size: 10px;
   cursor: pointer;
+  border-color: var(--line);
+  background: var(--surface-3);
+  color: var(--muted-strong);
 }
 .voiceFilter button.active {
-  border-color: #6543a8;
-  background: #211636;
-  color: #c4b0f2;
+  color: var(--purple-ink);
+  border-color: var(--purple-border);
+  background: var(--purple-tint);
 }
 .searchType + .clearFilters {
   margin: -22px 0 14px;
@@ -185,7 +190,7 @@
   padding: 0;
   border: 0;
   background: transparent;
-  color: #8d8a96;
+  color: var(--muted);
   text-decoration: underline;
   font-size: 9px;
   cursor: pointer;
@@ -194,7 +199,7 @@
   color: var(--purple-light);
 }
 .clearFilters:disabled {
-  color: #4a4852;
+  color: var(--muted-faint);
   text-decoration: none;
   cursor: default;
 }

@@ -37,7 +37,7 @@
 }
 
 .trigger[aria-invalid="true"] {
-  border-color: #ef6262;
+  border-color: var(--danger-border);
 }
 
 .trigger svg {

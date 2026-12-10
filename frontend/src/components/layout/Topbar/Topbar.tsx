@@ -3,6 +3,7 @@ import { useAuth } from "../../../context/AuthContext";
 import { Icon } from "../../ui/Icon";
 import { LanguageToggle } from "../../ui/LanguageToggle";
 import { Logo } from "../../ui/Logo";
+import { ThemeToggle } from "../../ui/ThemeToggle";
 import { currentUser } from "../../../data/players.mock";
 import { useTranslation } from "../../../i18n";
 import { ROUTES } from "../../../routes";
@@ -28,6 +29,7 @@ export function Topbar() {
         </button>
       </nav>
       <div className={styles.actions}>
+        <ThemeToggle />
         <LanguageToggle />
         <Link
           to={ROUTES.myProfile}

@@ -1,25 +1,89 @@
 /* Design tokens. Dark (black-purple) is the default theme. */
 :root {
   --bg: #08080b;
+  --bg-elevated: #0d0d11;
+  --bg-subtle: #0e0e12;
   --surface: #101014;
   --surface-2: #16161c;
+  --surface-3: #141419;
+  --surface-hover: #1a1a21;
   --line: #292832;
+  --line-subtle: #25242c;
+  --line-strong: #393741;
   --muted: #9694a3;
+  --muted-strong: #aaa7b2;
+  --muted-dim: #6f6c77;
+  --muted-faint: #4a4852;
   --purple: #8c52ff;
   --purple-light: #aa82ff;
+  --purple-tint: #201735;
+  --purple-tint-strong: #2a1b4d;
+  --purple-border: #6c46b7;
+  --purple-ink: #c5aeff;
+  --on-purple: #ffffff;
   --white: #f7f5fb;
+  --pill-bg: rgba(11, 11, 14, 0.75);
+  --backdrop: rgba(3, 3, 5, 0.8);
+  --shadow-modal: 0 35px 100px rgba(0, 0, 0, 0.8);
+  --shadow-card: 0 30px 80px rgba(0, 0, 0, 0.45);
+  --hero-fade: #08080b;
+  --hero-fade-80: rgba(8, 8, 11, 0.8);
+  --hero-fade-15: rgba(8, 8, 11, 0.15);
+  --hero-fade-65: rgba(8, 8, 11, 0.65);
+  --hero-grid-line: rgba(255, 255, 255, 0.08);
+  --hero-header-line: rgba(255, 255, 255, 0.12);
+  --hero-card-bg: rgba(12, 12, 16, 0.9);
+  --hero-card-border: rgba(255, 255, 255, 0.16);
+  --scrollbar-thumb: #2e2d36;
+  --online: #72f5a8;
+  --online-text: #86f4ad;
+  --danger: #ff7777;
+  --danger-border: #ef6262;
+  --success: #327153;
   color-scheme: dark;
 }
 
-/* Light (white-purple) theme: placeholder tokens, not wired to a toggle yet. */
+/* Light (white-purple) theme. */
 :root[data-theme="light"] {
   --bg: #f7f5fb;
+  --bg-elevated: #ffffff;
+  --bg-subtle: #f3effa;
   --surface: #ffffff;
   --surface-2: #f0ecf9;
-  --line: #e0dcea;
-  --muted: #6b6878;
+  --surface-3: #f5f2fc;
+  --surface-hover: #eae3f7;
+  --line: #ddd7eb;
+  --line-subtle: #e6e1f2;
+  --line-strong: #c8bfe0;
+  --muted: #656173;
+  --muted-strong: #494556;
+  --muted-dim: #767185;
+  --muted-faint: #b3adc4;
   --purple: #7a3dff;
-  --purple-light: #8c52ff;
+  --purple-light: #6d28d9;
+  --purple-tint: #ede6ff;
+  --purple-tint-strong: #e2d6ff;
+  --purple-border: #9b6dff;
+  --purple-ink: #5b21b6;
+  --on-purple: #ffffff;
   --white: #14121a;
+  --pill-bg: rgba(255, 255, 255, 0.85);
+  --backdrop: rgba(20, 18, 26, 0.45);
+  --shadow-modal: 0 24px 70px rgba(32, 20, 68, 0.18);
+  --shadow-card: 0 20px 50px rgba(32, 20, 68, 0.12);
+  --hero-fade: #f7f5fb;
+  --hero-fade-80: rgba(247, 245, 251, 0.86);
+  --hero-fade-15: rgba(247, 245, 251, 0.2);
+  --hero-fade-65: rgba(247, 245, 251, 0.72);
+  --hero-grid-line: rgba(122, 61, 255, 0.08);
+  --hero-header-line: rgba(20, 18, 26, 0.1);
+  --hero-card-bg: rgba(255, 255, 255, 0.92);
+  --hero-card-border: rgba(122, 61, 255, 0.2);
+  --scrollbar-thumb: #cfc7e3;
+  --online: #16a34a;
+  --online-text: #15803d;
+  --danger: #dc2626;
+  --danger-border: #ef4444;
+  --success: #15803d;
   color-scheme: light;
 }

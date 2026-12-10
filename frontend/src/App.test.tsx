@@ -79,3 +79,21 @@ describe("App language switch", () => {
     expect(screen.getByRole("button", { name: /Rozpocznij/ })).toBeInTheDocument();
   });
 });
+
+
+describe("App theme switch", () => {
+  it("toggles between dark and light theme across pages", async () => {
+    renderWithProviders(<App />, { initialEntries: ["/dashboard"] });
+    expect(document.documentElement.dataset.theme).toBe("dark");
+
+    await userEvent.click(screen.getByRole("button", { name: "Jasny motyw" }));
+    expect(document.documentElement.dataset.theme).toBe("light");
+
+    // Navigate to profile page and verify theme persists across routes
+    await userEvent.click(screen.getByRole("link", { name: "Mój profil: Nyxie" }));
+    expect(document.documentElement.dataset.theme).toBe("light");
+
+    await userEvent.click(screen.getByRole("button", { name: "Ciemny motyw" }));
+    expect(document.documentElement.dataset.theme).toBe("dark");
+  });
+});
