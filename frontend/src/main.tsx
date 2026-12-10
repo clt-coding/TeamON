@@ -7,6 +7,7 @@ import { AuthProvider } from "./context/AuthContext";
 import { MyProfileProvider } from "./context/MyProfileContext";
 import "./styles/global.css";
 
+// App entry point, wraps the app in providers and renders it to the DOM
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <AppProvider>
