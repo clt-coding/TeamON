@@ -69,6 +69,8 @@ export function SearchSelect(props: SearchSelectProps) {
     };
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
+        // Tell an enclosing modal this Esc only closed the dropdown.
+        event.preventDefault();
         setOpen(false);
         setQuery("");
         triggerRef.current?.focus();

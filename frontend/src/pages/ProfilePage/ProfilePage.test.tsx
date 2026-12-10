@@ -82,6 +82,47 @@ describe("ProfilePage", () => {
     expect(screen.queryByRole("button", { name: /Edytuj profil/ })).not.toBeInTheDocument();
   });
 
+  it("opens the edit form and shows saved changes right away", async () => {
+    await renderMyProfile();
+    await userEvent.click(screen.getByRole("button", { name: /Edytuj profil/ }));
+    const dialog = screen.getByRole("dialog", { name: "Edytuj profil" });
+
+    const nick = within(dialog).getByLabelText("Nick");
+    await userEvent.clear(nick);
+    await userEvent.type(nick, "kasia_mid");
+    await userEvent.clear(within(dialog).getByLabelText("Opis"));
+    await userEvent.type(within(dialog).getByLabelText("Opis"), "Teraz gram mida.");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Zapisz zmiany" }));
+
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("kasia_mid");
+    expect(screen.getByText("Teraz gram mida.")).toBeInTheDocument();
+  });
+
+  it("throws changes away on cancel", async () => {
+    await renderMyProfile();
+    await userEvent.click(screen.getByRole("button", { name: /Edytuj profil/ }));
+    await userEvent.type(screen.getByLabelText("Nick"), "_zmiana");
+    await userEvent.click(screen.getByRole("button", { name: "Anuluj" }));
+
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("kasia_top");
+
+    await userEvent.click(screen.getByRole("button", { name: /Edytuj profil/ }));
+    expect(screen.getByLabelText("Nick")).toHaveValue("kasia_top");
+  });
+
+  it("keeps the form open with errors for invalid input", async () => {
+    await renderMyProfile();
+    await userEvent.click(screen.getByRole("button", { name: /Edytuj profil/ }));
+    await userEvent.clear(screen.getByLabelText("Nick"));
+    await userEvent.click(screen.getByRole("button", { name: "Zapisz zmiany" }));
+
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(screen.getByText("Nick jest wymagany")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("kasia_top");
+  });
+
   it("shows not found for an unknown user", () => {
     renderAt("/profile/nobody");
     expect(screen.getByText("Nie znaleziono strony")).toBeInTheDocument();

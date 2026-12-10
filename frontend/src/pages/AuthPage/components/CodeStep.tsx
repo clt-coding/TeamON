@@ -5,8 +5,7 @@ import { useTranslation, type TranslationKey } from "../../../i18n";
 import { authErrorKey } from "../authErrors";
 import { validateCode } from "../validation";
 import styles from "../AuthPage.module.css";
-import { describedBy } from "./describedBy";
-import { Field } from "./Field";
+import { describedBy, Field } from "../../../components/ui/Field";
 
 /** Seconds before another code can be requested (backend ResendCooldown). */
 export const RESEND_COOLDOWN = 60;

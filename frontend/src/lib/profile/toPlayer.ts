@@ -71,3 +71,38 @@ export function toPlayer(
     games: [{ name: "League of Legends", rank, hoursPlayed: 0 }],
   };
 }
+
+/** Fields of the profile the edit form can change. */
+export type PlayerEdits = Pick<
+  Player,
+  "username" | "age" | "flag" | "bio" | "positions" | "languages" | "voiceChat" | "rank" | "image"
+>;
+
+/** The player with the edits on top; the games list follows the new rank. */
+export function applyEdits(player: Player, edits: PlayerEdits | null): Player {
+  if (!edits) return player;
+  return {
+    ...player,
+    ...edits,
+    games: player.games.map((game) =>
+      game.name === "League of Legends" ? { ...game, rank: edits.rank } : game,
+    ),
+  };
+}
+
+/** The edits in API form, for PUT /api/v1/me/profile once the backend has it. */
+export function toProfileUpdate(edits: PlayerEdits) {
+  const { rank, division } = parseRank(edits.rank);
+  return {
+    username: edits.username,
+    age: edits.age || null,
+    countryCode: edits.flag || null,
+    bio: edits.bio || null,
+    positions: edits.positions.map(positionToApi),
+    languages: edits.languages,
+    voiceChat: (edits.voiceChat === NO_VOICE_CHAT ? "TEXT_ONLY" : "VOICE") as VoiceChatPref,
+    rank,
+    rankDivision: division,
+    avatarUrl: edits.image === PLACEHOLDER_AVATAR ? null : edits.image,
+  };
+}

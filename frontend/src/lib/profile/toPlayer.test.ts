@@ -1,6 +1,15 @@
 import { NO_VOICE_CHAT } from "../../data/voiceChat";
+import { players } from "../../data/players.mock";
 import { testProfile, testUser } from "../../test/session";
-import { formatRank, parseRank, PLACEHOLDER_AVATAR, toPlayer } from "./toPlayer";
+import {
+  applyEdits,
+  formatRank,
+  parseRank,
+  PLACEHOLDER_AVATAR,
+  toPlayer,
+  toProfileUpdate,
+  type PlayerEdits,
+} from "./toPlayer";
 
 describe("formatRank / parseRank", () => {
   it("formats tiers with and without a division", () => {
@@ -48,5 +57,42 @@ describe("toPlayer", () => {
 
   it("maps text-only voice chat to 'no voice chat'", () => {
     expect(toPlayer({ ...testProfile, voiceChat: "TEXT_ONLY" }, testUser).voiceChat).toBe(NO_VOICE_CHAT);
+  });
+});
+
+describe("applyEdits / toProfileUpdate", () => {
+  const edits: PlayerEdits = {
+    username: "nowy_nick",
+    age: 25,
+    flag: "DE",
+    bio: "",
+    positions: ["Support", "Bot"],
+    languages: ["EN"],
+    voiceChat: NO_VOICE_CHAT,
+    rank: "Diamond IV",
+    image: "data:image/webp;base64,AAA",
+  };
+
+  it("puts the edits on top of the player and updates the game rank", () => {
+    const player = applyEdits(players[0], edits);
+    expect(player).toMatchObject(edits);
+    expect(player.games[0].rank).toBe("Diamond IV");
+    expect(applyEdits(players[0], null)).toBe(players[0]);
+  });
+
+  it("turns edits into the API shape", () => {
+    expect(toProfileUpdate(edits)).toEqual({
+      username: "nowy_nick",
+      age: 25,
+      countryCode: "DE",
+      bio: null,
+      positions: ["SUPPORT", "BOT"],
+      languages: ["EN"],
+      voiceChat: "TEXT_ONLY",
+      rank: "DIAMOND",
+      rankDivision: 4,
+      avatarUrl: "data:image/webp;base64,AAA",
+    });
+    expect(toProfileUpdate({ ...edits, image: PLACEHOLDER_AVATAR }).avatarUrl).toBeNull();
   });
 });

@@ -1,4 +1,5 @@
 import { act, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { API_URL } from "../../lib/api";
 import { fetchCall, jsonResponse, mockFetch } from "../../lib/api/testUtils";
@@ -8,11 +9,16 @@ import { testProfile } from "../../test/session";
 import { useMyProfile } from "./useMyProfile";
 
 function Probe() {
-  const { status, player } = useMyProfile();
+  const { status, player, saveEdits } = useMyProfile();
   return (
-    <p>
-      {status}:{player?.username ?? "none"}:{player?.rank ?? "-"}
-    </p>
+    <>
+      <p>
+        {status}:{player?.username ?? "none"}:{player?.rank ?? "-"}
+      </p>
+      {player && (
+        <button onClick={() => saveEdits({ ...player, username: "edited", rank: "Iron I" })}>save</button>
+      )}
+    </>
   );
 }
 
@@ -46,5 +52,13 @@ describe("MyProfileProvider", () => {
     mockFetch(jsonResponse(500, { error: "x", code: "internal_error" }));
     await renderSignedIn();
     expect(await screen.findByText("error:kasia_top:Unranked")).toBeInTheDocument();
+  });
+
+  it("applies saved edits and keeps them after a reload", async () => {
+    mockFetch(jsonResponse(200, { profile: testProfile }), jsonResponse(200, { profile: testProfile }));
+    await renderSignedIn();
+    await userEvent.click(await screen.findByRole("button", { name: "save" }));
+    expect(screen.getByText("ready:edited:Iron I")).toBeInTheDocument();
+    expect(localStorage.getItem("teamon.profileEdits.u1")).toContain("edited");
   });
 });

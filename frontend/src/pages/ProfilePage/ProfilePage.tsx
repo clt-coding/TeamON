@@ -13,6 +13,7 @@ import { countryName, useTranslation } from "../../i18n";
 import { ROUTES } from "../../routes";
 import type { Player } from "../../types";
 import { NotFoundPage } from "../NotFoundPage";
+import { EditProfileModal } from "./components/EditProfileModal";
 import { OpenListings } from "./components/OpenListings";
 import { ProfileHeader } from "./components/ProfileHeader";
 import { ProfilePanel } from "./components/ProfilePanel";
@@ -23,6 +24,7 @@ export function ProfilePage() {
   const navigate = useNavigate();
   const { t, language } = useTranslation();
   const [selected, setSelected] = useState<Player | null>(null);
+  const [editing, setEditing] = useState(false);
   const { status: authStatus } = useAuth();
   const myProfile = useMyProfile();
 
@@ -57,7 +59,11 @@ export function ProfilePage() {
         {t("profile.back")}
       </button>
 
-      <ProfileHeader player={player} isOwnProfile={isOwnProfile} />
+      <ProfileHeader
+        player={player}
+        isOwnProfile={isOwnProfile}
+        onEdit={() => setEditing(true)}
+      />
 
       <ProfilePanel kicker={t("profile.aboutKicker")} title={t("profile.aboutTitle")}>
         <dl className={styles.facts}>
@@ -149,6 +155,17 @@ export function ProfilePage() {
 
       {selected && (
         <ListingDetailModal player={selected} onClose={() => setSelected(null)} />
+      )}
+
+      {editing && isOwnProfile && (
+        <EditProfileModal
+          player={player}
+          onSave={(edits) => {
+            myProfile.saveEdits(edits);
+            setEditing(false);
+          }}
+          onCancel={() => setEditing(false)}
+        />
       )}
     </main>
   );

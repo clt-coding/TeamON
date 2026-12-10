@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import styles from "../AuthPage.module.css";
+import styles from "./Field.module.css";
 
 /** A labelled form field with an optional hint and an inline error. */
 export function Field({
@@ -13,7 +13,7 @@ export function Field({
   label: string;
   hint?: string;
   error?: string;
-  /** The control; give it `{...describedBy(id, hint, error)}` (./describedBy). */
+  /** The control; give it `{...describedBy(id, hint, error)}` (see describedBy). */
   children: ReactNode;
 }) {
   return (

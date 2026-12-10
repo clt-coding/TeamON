@@ -1,4 +1,6 @@
 import { screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { vi } from "vitest";
 import { players } from "../../../../data/players.mock";
 import { ProfileHeader } from "./ProfileHeader";
 import { renderWithProviders } from "../../../../test/renderWithProviders";
@@ -25,5 +27,12 @@ describe("ProfileHeader", () => {
     renderWithProviders(<ProfileHeader player={player} isOwnProfile />);
     expect(screen.getByRole("button", { name: /Edytuj profil/ })).toBeInTheDocument();
     expect(screen.getByText("MÓJ PROFIL")).toBeInTheDocument();
+  });
+
+  it("opens the edit form from the edit button", async () => {
+    const onEdit = vi.fn();
+    renderWithProviders(<ProfileHeader player={player} isOwnProfile onEdit={onEdit} />);
+    await userEvent.click(screen.getByRole("button", { name: /Edytuj profil/ }));
+    expect(onEdit).toHaveBeenCalledTimes(1);
   });
 });
