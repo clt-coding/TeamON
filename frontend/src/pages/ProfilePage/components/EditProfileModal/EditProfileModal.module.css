@@ -1,0 +1,320 @@
+/* Same frame as ListingDetailModal: backdrop, panel, close button. */
+.backdrop {
+  position: fixed;
+  z-index: 50;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: var(--backdrop);
+  backdrop-filter: blur(9px);
+  animation: fade 0.2s ease;
+}
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+.modal {
+  position: relative;
+  width: min(880px, 100%);
+  max-height: 92vh;
+  overflow: auto;
+  display: grid;
+  grid-template-columns: 34% 66%;
+  border: 1px solid var(--line-strong);
+  background: var(--surface);
+  box-shadow: var(--shadow-modal);
+  animation: lift 0.25s ease;
+}
+@keyframes lift {
+  from {
+    transform: translateY(12px);
+  }
+}
+.close {
+  position: absolute;
+  z-index: 2;
+  right: 16px;
+  top: 16px;
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--line-strong);
+  border-radius: 50%;
+  background: var(--pill-bg);
+  color: var(--white);
+  cursor: pointer;
+}
+
+.photo {
+  padding: 58px 25px 25px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 22px;
+  background: var(--bg-subtle);
+}
+.photo img {
+  width: 170px;
+  height: 170px;
+  object-fit: cover;
+  border-radius: 50%;
+  border: 1px solid var(--line-strong);
+}
+.photoActions {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  text-align: center;
+}
+.photoActions small {
+  color: var(--muted);
+  font-size: 11px;
+}
+.fileInput {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+.linkButton {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--purple-light);
+  font-size: 12px;
+  cursor: pointer;
+}
+.error {
+  color: var(--danger);
+  font-size: 12px;
+}
+
+.content {
+  padding: 58px 46px 38px;
+}
+.content h2 {
+  margin: 13px 0 26px;
+  font-size: 28px;
+  letter-spacing: -0.045em;
+}
+.twoColumns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 18px;
+}
+/* Beat Field's .field:last-child { margin-bottom: 0 } inside a row. */
+.content .twoColumns > *,
+.content .twoColumns > *:last-child {
+  margin-bottom: 21px;
+}
+
+.section {
+  margin: 0 0 26px;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.section legend {
+  width: 100%;
+  margin-bottom: 18px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--line);
+  color: var(--purple-light);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  margin-bottom: 21px;
+}
+.groupLabel {
+  font-size: 13px;
+  font-weight: 600;
+}
+.hint {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+/* Role chips: same look as the dashboard's role filter. */
+.roleList {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 7px;
+}
+.roleList button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface-3);
+  color: var(--muted-strong);
+  font-size: 12px;
+  cursor: pointer;
+}
+.roleList button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.roleList .roleIcon {
+  width: 24px;
+  height: 24px;
+}
+.roleList button.selected {
+  color: var(--purple-ink);
+  border-color: var(--purple-border);
+  background: var(--purple-tint);
+}
+.roleList button.selected .roleIcon {
+  border-color: var(--purple-light);
+  box-shadow: 0 0 0 1px var(--purple-light);
+}
+
+/* Rank dropdown with emblems. */
+.rankSelect {
+  position: relative;
+}
+.rankTrigger {
+  width: 100%;
+  min-height: 46px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface-2);
+  color: var(--white);
+  cursor: pointer;
+}
+.rankTrigger[aria-expanded="true"] {
+  border-color: var(--purple);
+}
+.rankTrigger span {
+  flex: 1;
+  text-align: left;
+}
+.rankTrigger svg {
+  transform: rotate(90deg);
+}
+.rankTrigger img,
+.rankList img {
+  width: 30px;
+  height: 30px;
+  object-fit: contain;
+}
+.rankList {
+  position: absolute;
+  z-index: 5;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  max-height: 260px;
+  overflow: auto;
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface-2);
+  box-shadow: var(--shadow-card);
+}
+.rankList li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 8px;
+  border-radius: 6px;
+  font-size: 13px;
+  cursor: pointer;
+}
+.rankList li:hover,
+.rankList li:focus-visible {
+  background: var(--surface-hover);
+  outline: none;
+}
+.rankList li.selected {
+  background: var(--purple-tint);
+  color: var(--purple-ink);
+}
+
+/* Voice chat: Tak / Nie. */
+.yesNo {
+  display: flex;
+  gap: 7px;
+}
+.yesNo label {
+  min-width: 90px;
+  padding: 10px 16px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface-3);
+  color: var(--muted-strong);
+  font-size: 13px;
+  text-align: center;
+  cursor: pointer;
+}
+.yesNo label.selected {
+  color: var(--purple-ink);
+  border-color: var(--purple-border);
+  background: var(--purple-tint);
+}
+.yesNo label:focus-within {
+  outline: 2px solid var(--purple-light);
+  outline-offset: 2px;
+}
+.yesNo input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.formError {
+  margin: 0 0 16px;
+  color: var(--danger);
+  font-size: 13px;
+}
+.actions {
+  display: flex;
+  gap: 8px;
+}
+.primaryAction {
+  flex: 1;
+}
+
+@media (max-width: 740px) {
+  .modal {
+    grid-template-columns: 1fr;
+  }
+  .photo {
+    padding-top: 40px;
+  }
+  .photo img {
+    width: 120px;
+    height: 120px;
+  }
+  .content {
+    padding: 32px 22px 25px;
+  }
+  .twoColumns {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+  .actions {
+    flex-direction: column;
+  }
+  .roleList {
+    grid-template-columns: 1fr 1fr;
+  }
+}

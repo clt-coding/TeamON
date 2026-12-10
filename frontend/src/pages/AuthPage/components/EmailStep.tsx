@@ -4,8 +4,7 @@ import { startEmailAuth } from "../../../lib/api";
 import { authErrorKey } from "../authErrors";
 import { validateEmail } from "../validation";
 import styles from "../AuthPage.module.css";
-import { describedBy } from "./describedBy";
-import { Field } from "./Field";
+import { describedBy, Field } from "../../../components/ui/Field";
 
 export function EmailStep({
   initialEmail,

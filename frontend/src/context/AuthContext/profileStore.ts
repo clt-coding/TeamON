@@ -1,5 +1,5 @@
 /** Player fields of the registration form. */
-export interface PlayerProfile {
+export interface RegistrationProfile {
   discordTag: string;
   age: number;
   /** ISO country code, e.g. "PL". */
@@ -8,12 +8,11 @@ export interface PlayerProfile {
   languages: string[];
 }
 
-// TEMPORARY: the backend has no player profile endpoint yet, so the profile
-// is kept in localStorage per user. Replace these two functions with API
-// calls once it exists; nothing else needs to change.
+// A copy of the sign-up form on this device. completeRegistration also saves
+// it to the API; this copy fills the profile when that save failed.
 const key = (userId: string) => `teamon.profile.${userId}`;
 
-export async function saveProfile(userId: string, profile: PlayerProfile): Promise<void> {
+export async function saveProfile(userId: string, profile: RegistrationProfile): Promise<void> {
   try {
     localStorage.setItem(key(userId), JSON.stringify(profile));
   } catch {
@@ -21,10 +20,10 @@ export async function saveProfile(userId: string, profile: PlayerProfile): Promi
   }
 }
 
-export function loadProfile(userId: string): PlayerProfile | null {
+export function loadProfile(userId: string): RegistrationProfile | null {
   try {
     const raw = localStorage.getItem(key(userId));
-    return raw ? (JSON.parse(raw) as PlayerProfile) : null;
+    return raw ? (JSON.parse(raw) as RegistrationProfile) : null;
   } catch {
     return null;
   }

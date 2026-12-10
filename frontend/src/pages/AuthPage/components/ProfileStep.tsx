@@ -7,8 +7,7 @@ import { countryName, useTranslation, type TranslationKey } from "../../../i18n"
 import { apiErrorCode, authErrorKey } from "../authErrors";
 import { validateProfile, type FormErrors, type ProfileFormData } from "../validation";
 import styles from "../AuthPage.module.css";
-import { describedBy } from "./describedBy";
-import { Field } from "./Field";
+import { describedBy, Field } from "../../../components/ui/Field";
 
 const initialForm: ProfileFormData = {
   username: "",

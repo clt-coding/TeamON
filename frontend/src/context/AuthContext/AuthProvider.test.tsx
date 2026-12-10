@@ -7,7 +7,7 @@ import { useAuth } from "./useAuth";
 
 vi.mock("../../lib/api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../lib/api")>();
-  return { ...actual, refresh: vi.fn(), logout: vi.fn(), register: vi.fn() };
+  return { ...actual, refresh: vi.fn(), logout: vi.fn(), register: vi.fn(), updateMyProfile: vi.fn() };
 });
 
 const user: User = {
@@ -27,6 +27,16 @@ function Probe() {
       <p>{auth.status}:{auth.user?.username ?? "none"}</p>
       <button onClick={() => auth.signIn({ accessToken: "t", accessTokenExpiresAt: "", user })}>sign in</button>
       <button onClick={() => auth.signOut()}>sign out</button>
+      <button
+        onClick={() =>
+          auth.completeRegistration(
+            { username: "Nyxie", password: "secret123", passwordConfirm: "secret123" },
+            { discordTag: "nyxie", age: 22, country: "PL", languages: ["PL", "EN"] },
+          )
+        }
+      >
+        register
+      </button>
     </>
   );
 }
@@ -66,5 +76,31 @@ describe("AuthProvider", () => {
     });
     expect(api.logout).toHaveBeenCalled();
     await waitFor(() => expect(screen.getByText("signedOut:none")).toBeInTheDocument());
+  });
+
+  it("saves the sign-up profile to the API", async () => {
+    vi.mocked(api.register).mockResolvedValueOnce({ accessToken: "t", accessTokenExpiresAt: "", user });
+    vi.mocked(api.updateMyProfile).mockResolvedValueOnce({} as api.PlayerProfile);
+    render(<AuthProvider restore={false}><Probe /></AuthProvider>);
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "register" }));
+    });
+    expect(api.updateMyProfile).toHaveBeenCalledWith(
+      expect.objectContaining({ discord: "nyxie", age: 22, countryCode: "PL", languages: ["PL", "EN"] }),
+    );
+    expect(screen.getByText("signedIn:Nyxie")).toBeInTheDocument();
+  });
+
+  it("still signs in when saving the sign-up profile fails", async () => {
+    vi.mocked(api.register).mockResolvedValueOnce({ accessToken: "t", accessTokenExpiresAt: "", user });
+    vi.mocked(api.updateMyProfile).mockRejectedValueOnce(new ApiError(0, "network_error", "x"));
+    render(<AuthProvider restore={false}><Probe /></AuthProvider>);
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "register" }));
+    });
+    expect(screen.getByText("signedIn:Nyxie")).toBeInTheDocument();
+    expect(localStorage.getItem("teamon.profile.u1")).toContain("nyxie");
   });
 });

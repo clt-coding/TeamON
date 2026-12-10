@@ -5,8 +5,7 @@ import { useTranslation, type TranslationKey } from "../../../i18n";
 import { authErrorKey } from "../authErrors";
 import { validateEmail } from "../validation";
 import styles from "../AuthPage.module.css";
-import { describedBy } from "./describedBy";
-import { Field } from "./Field";
+import { describedBy, Field } from "../../../components/ui/Field";
 
 /** Backup sign-in with email + password, for users who set a password. */
 export function PasswordStep({

@@ -3,6 +3,7 @@ import type { ReactElement } from "react";
 import { MemoryRouter } from "react-router";
 import { AppProvider } from "../context/AppContext";
 import { AuthProvider } from "../context/AuthContext";
+import { MyProfileProvider } from "../context/MyProfileContext";
 import type { Language, Theme } from "../types";
 
 export function renderWithProviders(
@@ -22,7 +23,9 @@ export function renderWithProviders(
   return render(
     <AppProvider initialLanguage={language} initialTheme={theme}>
       <AuthProvider restore={restoreSession}>
-        <MemoryRouter initialEntries={initialEntries}>{ui}</MemoryRouter>
+        <MyProfileProvider>
+          <MemoryRouter initialEntries={initialEntries}>{ui}</MemoryRouter>
+        </MyProfileProvider>
       </AuthProvider>
     </AppProvider>,
   );

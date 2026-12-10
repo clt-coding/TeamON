@@ -1,7 +1,12 @@
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import App from "./App";
+import { jsonResponse, mockFetch } from "./lib/api/testUtils";
 import { renderWithProviders } from "./test/renderWithProviders";
+import { SignIn } from "./test/SignIn";
+import { testProfile } from "./test/session";
+
+afterEach(() => vi.unstubAllGlobals());
 
 describe("App routing", () => {
   it("navigates from the landing page to the auth page on 'Rozpocznij'", async () => {
@@ -14,10 +19,23 @@ describe("App routing", () => {
     ).toBeInTheDocument();
   });
 
-  it("opens my profile from the topbar chip", async () => {
+  it("sends a signed-out visitor from the topbar chip to sign in", async () => {
     renderWithProviders(<App />, { initialEntries: ["/dashboard"] });
     await userEvent.click(screen.getByRole("link", { name: "Mój profil: Nyxie" }));
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Nyxie");
+    expect(screen.getByRole("heading", { name: "Dołącz do TeamON" })).toBeInTheDocument();
+  });
+
+  it("opens the signed-in player's own profile from the topbar chip", async () => {
+    mockFetch(jsonResponse(200, { profile: testProfile }));
+    renderWithProviders(
+      <>
+        <SignIn />
+        <App />
+      </>,
+      { initialEntries: ["/dashboard"] },
+    );
+    await userEvent.click(await screen.findByRole("link", { name: "Mój profil: kasia_top" }));
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("kasia_top");
     expect(screen.getByRole("button", { name: /Edytuj profil/ })).toBeInTheDocument();
   });
 
@@ -89,8 +107,10 @@ describe("App theme switch", () => {
     await userEvent.click(screen.getByRole("button", { name: "Jasny motyw" }));
     expect(document.documentElement.dataset.theme).toBe("light");
 
-    // Navigate to profile page and verify theme persists across routes
-    await userEvent.click(screen.getByRole("link", { name: "Mój profil: Nyxie" }));
+    // Navigate to a profile page and verify theme persists across routes
+    await userEvent.click(screen.getByRole("button", { name: /Zdjęcie profilowe Vexon/ }));
+    await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Zobacz profil" }));
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Vexon");
     expect(document.documentElement.dataset.theme).toBe("light");
 
     await userEvent.click(screen.getByRole("button", { name: "Ciemny motyw" }));

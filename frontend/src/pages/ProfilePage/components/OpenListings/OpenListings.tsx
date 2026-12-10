@@ -6,21 +6,26 @@ import type { Player } from "../../../../types";
 import styles from "./OpenListings.module.css";
 
 export interface OpenListingsProps {
+  /** Section heading; defaults to "Otwarte ogłoszenia". */
+  title?: string;
   listings: Player[];
+  /** Shown instead of the cards when there are no listings. */
+  emptyText?: string;
   onOpen: (listing: Player) => void;
 }
 
-export function OpenListings({ listings, onOpen }: OpenListingsProps) {
+export function OpenListings({ title, listings, emptyText, onOpen }: OpenListingsProps) {
   const { t } = useTranslation();
   return (
     <section aria-labelledby="open-listings-heading">
       <div className={styles.heading}>
         <div>
           <span>{t("openListings.kicker")}</span>
-          <h2 id="open-listings-heading">{t("openListings.title")}</h2>
+          <h2 id="open-listings-heading">{title ?? t("openListings.title")}</h2>
         </div>
         <b>{String(listings.length).padStart(2, "0")}</b>
       </div>
+      {listings.length === 0 && emptyText && <p className={styles.empty}>{emptyText}</p>}
       {listings.map((listing) => (
         <div key={listing.id} className={styles.listing}>
           <PlayerCard player={listing} onOpen={onOpen} className={styles.card} />
