@@ -1,6 +1,7 @@
 import { Link, useNavigate } from "react-router";
 import { useAuth } from "../../../context/AuthContext";
 import { useMyProfile } from "../../../context/MyProfileContext";
+import { Button } from "../../ui/Button";
 import { Icon } from "../../ui/Icon";
 import { LanguageToggle } from "../../ui/LanguageToggle";
 import { Logo } from "../../ui/Logo";
@@ -34,6 +35,14 @@ export function Topbar() {
       <div className={styles.actions}>
         <ThemeToggle />
         <LanguageToggle />
+        <Button
+          className={styles.newListing}
+          aria-label={t("listings.newListing")}
+          onClick={() => navigate(ROUTES.newListing)}
+        >
+          <span aria-hidden="true">+</span>
+          <span className={styles.newListingText}>{t("listings.newListing")}</span>
+        </Button>
         <Link
           to={ROUTES.myProfile}
           className={styles.profileChip}

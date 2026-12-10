@@ -1,0 +1,254 @@
+.page {
+  width: min(1180px, calc(100% - 50px));
+  margin: 0 auto;
+  padding: 40px 0 80px;
+}
+.backButton {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: 0.13em;
+  cursor: pointer;
+}
+.header {
+  margin: 30px 0 28px;
+}
+.header h1 {
+  margin: 7px 0 3px;
+  font-size: clamp(32px, 4vw, 50px);
+  line-height: 1;
+  letter-spacing: -0.055em;
+}
+.header p {
+  margin: 10px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+.loading {
+  color: var(--muted);
+}
+
+/* Gracz / Turniej: the sidebar's search type, as larger tiles. */
+.typeChoice {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  max-width: 620px;
+}
+.typeChoice button {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 4px 12px;
+  padding: 16px 18px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--muted);
+  text-align: left;
+  cursor: pointer;
+}
+.typeChoice button svg {
+  grid-row: span 2;
+}
+.typeChoice strong {
+  color: var(--white);
+  font-size: 14px;
+}
+.typeChoice small {
+  font-size: 11px;
+}
+.typeChoice button.active {
+  border-color: var(--purple-border);
+  background: var(--purple-tint);
+  color: var(--purple-ink);
+}
+.typeChoice button.active strong {
+  color: var(--purple-ink);
+}
+
+.soon {
+  max-width: 620px;
+  margin: 24px 0 0;
+  padding: 22px;
+  border: 1px dashed var(--line-strong);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--white);
+  font-size: 15px;
+  text-align: center;
+}
+
+.formLayout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  align-items: start;
+  gap: 40px;
+  margin-top: 32px;
+}
+.form {
+  min-width: 0;
+  padding: 32px 36px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+}
+.formTitle,
+.previewTitle {
+  margin: 0 0 22px;
+  font-size: 22px;
+  letter-spacing: -0.04em;
+}
+.section {
+  min-width: 0;
+  margin: 0 0 26px;
+  padding: 0;
+  border: 0;
+}
+.section legend {
+  width: 100%;
+  margin-bottom: 18px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--line);
+  color: var(--purple-light);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.twoColumns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 18px;
+}
+/* Beat Field's .field:last-child { margin-bottom: 0 } inside a row. */
+.form .twoColumns > *,
+.form .twoColumns > *:last-child {
+  margin-bottom: 21px;
+}
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  margin-bottom: 21px;
+}
+.groupLabel {
+  font-size: 13px;
+  font-weight: 600;
+}
+.hint {
+  margin: 0 0 14px;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.5;
+}
+.group .hint {
+  margin: 0;
+}
+.error {
+  color: var(--danger);
+  font-size: 12px;
+}
+
+.yesNo,
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.yesNo label,
+.chips button {
+  min-width: 90px;
+  padding: 10px 16px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface-3);
+  color: var(--muted-strong);
+  font-size: 13px;
+  text-align: center;
+  cursor: pointer;
+}
+.yesNo label.selected,
+.chips button.selected {
+  color: var(--purple-ink);
+  border-color: var(--purple-border);
+  background: var(--purple-tint);
+}
+.yesNo label:focus-within {
+  outline: 2px solid var(--purple-light);
+  outline-offset: 2px;
+}
+.yesNo input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.formError {
+  margin: 0 0 16px;
+  color: var(--danger);
+  font-size: 13px;
+}
+.actions {
+  display: flex;
+  gap: 8px;
+}
+.primaryAction {
+  flex: 1;
+}
+
+.preview {
+  position: sticky;
+  top: 100px;
+}
+/* The card sizes itself from its container (container queries), so it needs a
+   parent that stretches it, like the dashboard grid does. */
+.previewCard {
+  display: grid;
+}
+.readOnly {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  margin: 18px 0 8px;
+}
+.readOnly dt {
+  color: var(--muted);
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.readOnly dd {
+  margin: 3px 0 0;
+  font-size: 13px;
+}
+
+@media (max-width: 900px) {
+  .formLayout {
+    grid-template-columns: 1fr;
+  }
+  .preview {
+    position: static;
+    max-width: 360px;
+  }
+}
+@media (max-width: 740px) {
+  .page {
+    width: calc(100% - 32px);
+  }
+  .typeChoice,
+  .twoColumns {
+    grid-template-columns: 1fr;
+  }
+  .twoColumns {
+    gap: 0;
+  }
+  .form {
+    padding: 24px 18px;
+  }
+  .actions {
+    flex-direction: column;
+  }
+}

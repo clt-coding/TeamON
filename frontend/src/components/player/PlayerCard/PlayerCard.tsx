@@ -84,10 +84,18 @@ export function PlayerCard({ player, onOpen, className }: PlayerCardProps) {
           <Icon name="mic" size={13} />
           {player.voiceChat}
         </span>
-        <span>
-          <Icon name="clock" size={13} />
-          {t("card.years", { count: player.yearsPlaying })}
-        </span>
+        {player.yearsPlaying > 0 && (
+          <span>
+            <Icon name="clock" size={13} />
+            {t("card.years", { count: player.yearsPlaying })}
+          </span>
+        )}
+        {player.gameModes.length > 0 && (
+          <span title={t("card.gameModes")}>
+            <Icon name="game" size={13} />
+            {player.gameModes.join(" · ")}
+          </span>
+        )}
       </div>
     </button>
   );

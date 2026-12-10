@@ -46,6 +46,14 @@
   align-items: center;
   gap: 20px;
 }
+/* Compact, so it fits the topbar's height. */
+.newListing {
+  min-height: 0;
+  gap: 6px;
+  padding: 8px 13px;
+  font-size: 12px;
+  white-space: nowrap;
+}
 .profileChip {
   display: flex;
   align-items: center;
@@ -105,8 +113,13 @@
     padding-left: 8px;
   }
   .profileChip span,
-  .profileChip svg {
+  .profileChip svg,
+  .newListingText {
     display: none;
+  }
+  .newListing {
+    padding: 5px 10px;
+    font-size: 14px;
   }
   .profileChip img {
     width: 34px;

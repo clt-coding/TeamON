@@ -22,6 +22,19 @@ function setup() {
 }
 
 describe("ListingDetailModal", () => {
+  it("leaves out the experience when years playing weren't given", () => {
+    renderWithProviders(<ListingDetailModal player={{ ...player, yearsPlaying: 0 }} onClose={() => {}} />);
+    expect(screen.queryByText("DOŚWIADCZENIE")).not.toBeInTheDocument();
+    expect(screen.getByText("AKTUALNA RANGA")).toBeInTheDocument();
+  });
+
+  it("lists the game modes the player wants to play", () => {
+    setup();
+    const modes = screen.getByRole("list", { name: "Tryby gry" });
+    expect(modes).toHaveTextContent("Solo/Duo");
+    expect(modes).toHaveTextContent("ARAM");
+  });
+
   it("shows listing details from the player data", () => {
     setup();
     const dialog = screen.getByRole("dialog", { name: "Szczegóły ogłoszenia" });

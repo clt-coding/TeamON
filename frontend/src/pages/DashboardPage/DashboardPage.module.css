@@ -16,6 +16,28 @@
 .listings > :not(.cardsScroll) {
   margin-inline: clamp(24px, 4vw, 70px);
 }
+.flash {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 24px;
+  padding: 12px 16px;
+  border: 1px solid var(--purple-border);
+  border-radius: 6px;
+  background: var(--purple-tint);
+  color: var(--purple-ink);
+  font-size: 12px;
+}
+.flash button {
+  display: grid;
+  place-items: center;
+  padding: 4px;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
 .resultsLine {
   display: flex;
   align-items: center;

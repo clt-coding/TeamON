@@ -3,6 +3,7 @@ import { AppLayout } from "./components/layout/AppLayout";
 import { AuthPage } from "./pages/AuthPage";
 import { DashboardPage } from "./pages/DashboardPage";
 import { LandingPage } from "./pages/LandingPage";
+import { NewListingPage } from "./pages/NewListingPage";
 import { NotFoundPage } from "./pages/NotFoundPage";
 import { ProfilePage } from "./pages/ProfilePage";
 import { ROUTES } from "./routes";
@@ -16,6 +17,7 @@ export default function App() {
       <Route element={<AppLayout />}>
         <Route path={ROUTES.dashboard} element={<DashboardPage />} />
         <Route path={ROUTES.profile} element={<ProfilePage />} />
+        <Route path={ROUTES.newListing} element={<NewListingPage />} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>
     </Routes>

@@ -19,6 +19,17 @@ describe("PlayerCard", () => {
     expect(screen.queryByText(/online/i)).not.toBeInTheDocument();
     expect(screen.getByText(player.voiceChat)).toBeInTheDocument();
     expect(screen.getByText(`${player.yearsPlaying} lat`)).toBeInTheDocument();
+    expect(screen.getByTitle("Tryby gry")).toHaveTextContent("Solo/Duo · ARAM");
+  });
+
+  it("leaves out years playing when they weren't given", () => {
+    renderWithProviders(<PlayerCard player={{ ...player, yearsPlaying: 0 }} onOpen={() => {}} />);
+    expect(screen.queryByText(/lat$/)).not.toBeInTheDocument();
+  });
+
+  it("leaves out game modes when the listing has none", () => {
+    renderWithProviders(<PlayerCard player={{ ...player, gameModes: [] }} onOpen={() => {}} />);
+    expect(screen.queryByTitle("Tryby gry")).not.toBeInTheDocument();
   });
 
   it("shows the rank emblem with the rank name under it", () => {

@@ -1,8 +1,11 @@
 import { toProfileInput } from "../api";
 import { NO_VOICE_CHAT } from "../../data/voiceChat";
-import { testProfile, testUser } from "../../test/session";
+import { testListing, testProfile, testUser } from "../../test/session";
 import {
   formatRank,
+  gameModeFromApi,
+  gameModeToApi,
+  listingToPlayer,
   mergeProfileEdits,
   parseRank,
   PLACEHOLDER_AVATAR,
@@ -99,5 +102,28 @@ describe("mergeProfileEdits", () => {
     expect(mergeProfileEdits(base, { ...edits, voiceChat: false }).voiceChat).toBe("TEXT_ONLY");
     const textOnly = { ...base, voiceChat: "TEXT_ONLY" as const };
     expect(mergeProfileEdits(textOnly, { ...edits, voiceChat: true }).voiceChat).toBe("VOICE");
+  });
+});
+
+describe("listingToPlayer", () => {
+  it("shows the author's profile with the listing's headline, modes and date", () => {
+    const player = listingToPlayer({ ...testListing, gameModes: ["SOLO_DUO", "RANKED_5V5"] }, -1);
+    expect(player).toMatchObject({
+      id: -1,
+      listingId: testListing.id,
+      username: "kasia_top",
+      title: testListing.title,
+      description: testListing.description,
+      postedAt: testListing.createdAt,
+      gameModes: ["Solo/Duo", "5v5 ranked"],
+      rank: "Gold II",
+      positions: ["Top", "Mid"],
+    });
+  });
+
+  it("maps game modes both ways", () => {
+    expect(gameModeFromApi("ARAM")).toBe("ARAM");
+    expect(gameModeToApi("5v5 ranked")).toBe("RANKED_5V5");
+    expect(gameModeToApi("Solo/Duo")).toBe("SOLO_DUO");
   });
 });
