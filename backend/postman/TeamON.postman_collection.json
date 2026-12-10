@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "44b62502-ead8-5075-a399-5ecd0b693217",
     "name": "TeamON API",
-    "description": "Tests for the TeamON backend (backend/README.md, section Postman).\n\nRun order:\n1. **01 Health & validation**: runs on its own.\n2. **02 Sign-up: request code**: sends a code to a new address. With a Resend key set in the API, put your own address in the `testEmail` variable first; each run uses a + alias of it.\n3. Copy the code from the inbox (or, without a Resend key, from the server log: \"Twój kod TeamON: 123456\") into the `otp_code` environment variable.\n4. **03 Sign-up: finish**: verify, register, refresh, logout, password login.\n5. **04 Lockout** (optional): locks password sign-in of that account for 15 minutes.\n\nSelect the **TeamON local** environment first.",
+    "description": "Tests for the TeamON backend (backend/README.md, section Postman).\n\nRun order:\n1. **01 Health & validation**: runs on its own.\n2. **02 Sign-up: request code**: sends a code to a new address. With a Resend key set in the API, put your own address in the `testEmail` variable first; each run uses a + alias of it.\n3. Copy the code from the inbox (or, without a Resend key, from the server log: \"Twój kod TeamON: 123456\") into the `otp_code` environment variable.\n4. **03 Sign-up: finish**: verify, register, save the profile, public profile, listings (create, search, update, close, delete), avatar upload with a crop, refresh, logout, password login. The avatar upload sends `avatar.png` from this folder: newman needs `--working-dir postman`; in the Postman app set Settings → General → Working directory to `backend/postman` (or pick the file again in the request).\n5. **04 Lockout** (optional): locks password sign-in of that account for 15 minutes.\n\nSelect the **TeamON local** environment first.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "item": [
@@ -408,6 +408,252 @@
           ]
         },
         {
+          "name": "Profile - no token",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/me/profile",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "me",
+                "profile"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 401\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"error code is unauthorized\", () => pm.expect(pm.response.json().code).to.eql(\"unauthorized\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Profile save - no token",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/me/profile",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "me",
+                "profile"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 401\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"error code is unauthorized\", () => pm.expect(pm.response.json().code).to.eql(\"unauthorized\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Player - no token",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/players/nyxie",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "players",
+                "nyxie"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 401\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"error code is unauthorized\", () => pm.expect(pm.response.json().code).to.eql(\"unauthorized\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Listings - no token",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/listings",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "listings"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 401\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"error code is unauthorized\", () => pm.expect(pm.response.json().code).to.eql(\"unauthorized\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Listing create - no token",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/listings",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "listings"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 401\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"error code is unauthorized\", () => pm.expect(pm.response.json().code).to.eql(\"unauthorized\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Avatar upload - no token",
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/me/avatar",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "me",
+                "avatar"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "image",
+                  "value": "x",
+                  "type": "text"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 401\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"error code is unauthorized\", () => pm.expect(pm.response.json().code).to.eql(\"unauthorized\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Avatar image - unknown (public)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/avatars/8b6f0d2e-0000-4000-8000-000000000000",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "avatars",
+                "8b6f0d2e-0000-4000-8000-000000000000"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"error code is not_found\", () => pm.expect(pm.response.json().code).to.eql(\"not_found\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
           "name": "Register - no token",
           "request": {
             "method": "POST",
@@ -747,9 +993,11 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "const code = pm.environment.get(\"otp_code\");",
+                  "// pm.variables finds otp_code in any scope (environment, collection, globals).",
+                  "const code = String(pm.variables.get(\"otp_code\") || \"\").trim();",
                   "if (!code) {",
-                  "    throw new Error(\"Set the otp_code environment variable to the code from the email / server log first.\");",
+                  "    throw new Error(\"otp_code is empty. Check that the TeamON local environment is selected (top right), paste the code into the CURRENT value of otp_code and save (Ctrl+S). \" +",
+                  "        \"'Request code' (folder 02) clears it, so run folder 03 on its own, not the whole collection.\");",
                   "}",
                   "pm.environment.set(\"wrong_code\", code === \"000000\" ? \"111111\" : \"000000\");"
                 ]
@@ -927,6 +1175,89 @@
                   "    pm.expect(u.email).to.eql(pm.environment.get(\"email\"));",
                   "    pm.expect(u.emailVerified).to.be.true;",
                   "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Profile - before registration",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/me/profile",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "me",
+                "profile"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 403\", () => pm.response.to.have.status(403));",
+                  "pm.test(\"error code is registration_incomplete\", () => pm.expect(pm.response.json().code).to.eql(\"registration_incomplete\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Profile save - before registration",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/me/profile",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "me",
+                "profile"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"discord\": \"pm_discord\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 403\", () => pm.response.to.have.status(403));",
+                  "pm.test(\"error code is registration_incomplete\", () => pm.expect(pm.response.json().code).to.eql(\"registration_incomplete\"));"
                 ]
               }
             }
@@ -1302,6 +1633,1349 @@
           ]
         },
         {
+          "name": "Profile - registered, no profile yet",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/me/profile",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "me",
+                "profile"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"profile is null (frontend shows an empty form)\", () => {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body).to.have.property(\"profile\");",
+                  "    pm.expect(body.profile).to.be.null;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Listing create - before saving a profile",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/listings",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "listings"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type\": \"team\",\n  \"title\": \"  Postman: szukamy supporta  \",\n  \"description\": \"Gramy wieczorami.\\nBez tiltu.\",\n  \"roles\": [\n    \"support\",\n    \"SUPPORT\",\n    \"jungle\"\n  ],\n  \"slots\": 2,\n  \"gameModes\": [\n    \"flex\"\n  ],\n  \"minRank\": \"silver\",\n  \"maxRank\": \"diamond\",\n  \"languages\": [\n    \"pl\"\n  ],\n  \"commitment\": \"permanent\",\n  \"voiceRequired\": true,\n  \"id\": \"ignored\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"error code is profile_required\", () => pm.expect(pm.response.json().code).to.eql(\"profile_required\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Profile - save, invalid field",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/me/profile",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "me",
+                "profile"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"discord\": \"pm_discord\", \"age\": 7}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"invalid_field names the field\", () => {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.code).to.eql(\"invalid_field\");",
+                  "    pm.expect(body.field).to.eql(\"age\");",
+                  "    pm.expect(body.error).to.be.a(\"string\").and.not.empty;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Profile - save, invalid JSON type",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/me/profile",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "me",
+                "profile"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"age\": \"21\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"error code is invalid_json\", () => pm.expect(pm.response.json().code).to.eql(\"invalid_json\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Profile - save",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/me/profile",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "me",
+                "profile"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"discord\": \"  pm_discord  \",\n  \"riotId\": \"Postman Nyx#EUW\",\n  \"countryCode\": \"pl\",\n  \"rank\": \"gold\",\n  \"rankDivision\": 2,\n  \"positions\": [\n    \"MID\",\n    \"TOP\",\n    \"MID\"\n  ],\n  \"languages\": [\n    \"pl\",\n    \"EN\",\n    \"PL\"\n  ],\n  \"gender\": \"UNSPECIFIED\",\n  \"age\": 21,\n  \"yearsPlaying\": 3,\n  \"voiceChat\": \"VOICE\",\n  \"playStyle\": \"RANKED_DUO\",\n  \"lookingNow\": true,\n  \"bio\": \"Gram wieczorami.\\nBez tiltu.\",\n  \"favoriteChampions\": [\n    \"Lux\",\n    \"lux\",\n    \"Kai'Sa\"\n  ],\n  \"interests\": [\n    \"Anime\"\n  ],\n  \"userId\": \"ignored\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"saved and cleaned up\", () => {",
+                  "    const p = pm.response.json().profile;",
+                  "    pm.expect(p.username).to.eql(pm.environment.get(\"username\"));",
+                  "    pm.expect(p.userId).to.be.a(\"string\").and.not.eql(\"ignored\");",
+                  "    pm.expect(p.discord).to.eql(\"pm_discord\");",
+                  "    pm.expect(p.riotId).to.eql(\"Postman Nyx#EUW\");",
+                  "    pm.expect(p.countryCode).to.eql(\"PL\");",
+                  "    pm.expect(p.rank).to.eql(\"GOLD\");",
+                  "    pm.expect(p.rankDivision).to.eql(2);",
+                  "    pm.expect(p.positions).to.eql([\"MID\", \"TOP\"]);",
+                  "    pm.expect(p.languages).to.eql([\"PL\", \"EN\"]);",
+                  "    pm.expect(p.favoriteChampions).to.eql([\"Lux\", \"Kai'Sa\"]);",
+                  "    pm.expect(p.lookingNow).to.be.true;",
+                  "    pm.expect(p.bio).to.eql(\"Gram wieczorami.\\nBez tiltu.\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Profile - get mine after save",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/me/profile",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "me",
+                "profile"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"the saved profile, with Discord\", () => {",
+                  "    const p = pm.response.json().profile;",
+                  "    pm.expect(p.discord).to.eql(\"pm_discord\");",
+                  "    pm.expect(p.playStyle).to.eql(\"RANKED_DUO\");",
+                  "    pm.expect(p.interests).to.eql([\"Anime\"]);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Player - public profile",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/players/{{username}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "players",
+                "{{username}}"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"public profile without Discord\", () => {",
+                  "    const p = pm.response.json().profile;",
+                  "    pm.expect(p.username).to.eql(pm.environment.get(\"username\"));",
+                  "    pm.expect(p.rank).to.eql(\"GOLD\");",
+                  "    pm.expect(p).to.not.have.property(\"discord\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Player - unknown",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/players/nobody.{{$timestamp}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "players",
+                "nobody.{{$timestamp}}"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"error code is not_found\", () => pm.expect(pm.response.json().code).to.eql(\"not_found\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Listing - create, invalid field",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/listings",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "listings"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type\": \"team\",\n  \"title\": \"ab\",\n  \"description\": \"Gramy wieczorami.\\nBez tiltu.\",\n  \"roles\": [\n    \"support\",\n    \"SUPPORT\",\n    \"jungle\"\n  ],\n  \"slots\": 2,\n  \"gameModes\": [\n    \"flex\"\n  ],\n  \"minRank\": \"silver\",\n  \"maxRank\": \"diamond\",\n  \"languages\": [\n    \"pl\"\n  ],\n  \"commitment\": \"permanent\",\n  \"voiceRequired\": true,\n  \"id\": \"ignored\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"error code is invalid_field\", () => pm.expect(pm.response.json().code).to.eql(\"invalid_field\"));",
+                  "pm.test(\"names the field title\", () => pm.expect(pm.response.json().field).to.eql(\"title\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Listing - create",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/listings",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "listings"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type\": \"team\",\n  \"title\": \"  Postman: szukamy supporta  \",\n  \"description\": \"Gramy wieczorami.\\nBez tiltu.\",\n  \"roles\": [\n    \"support\",\n    \"SUPPORT\",\n    \"jungle\"\n  ],\n  \"slots\": 2,\n  \"gameModes\": [\n    \"flex\"\n  ],\n  \"minRank\": \"silver\",\n  \"maxRank\": \"diamond\",\n  \"languages\": [\n    \"pl\"\n  ],\n  \"commitment\": \"permanent\",\n  \"voiceRequired\": true,\n  \"id\": \"ignored\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"saved and cleaned up\", () => {",
+                  "    const l = pm.response.json().listing;",
+                  "    pm.expect(l.id).to.be.a(\"string\").and.not.eql(\"ignored\");",
+                  "    pm.expect(l.type).to.eql(\"TEAM\");",
+                  "    pm.expect(l.title).to.eql(\"Postman: szukamy supporta\");",
+                  "    pm.expect(l.roles).to.eql([\"SUPPORT\", \"JUNGLE\"]);",
+                  "    pm.expect(l.gameModes).to.eql([\"FLEX\"]);",
+                  "    pm.expect(l.minRank).to.eql(\"SILVER\");",
+                  "    pm.expect(l.commitment).to.eql(\"PERMANENT\");",
+                  "    pm.expect(l.status).to.eql(\"ACTIVE\");",
+                  "    pm.expect(l.closedAt).to.be.null;",
+                  "    pm.environment.set(\"listingId\", l.id);",
+                  "});",
+                  "pm.test(\"author is the public profile, without Discord\", () => {",
+                  "    const a = pm.response.json().listing.author;",
+                  "    pm.expect(a.username).to.eql(pm.environment.get(\"username\"));",
+                  "    pm.expect(a.rank).to.eql(\"GOLD\");",
+                  "    pm.expect(a).to.not.have.property(\"discord\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Listing - get",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/listings/{{listingId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "listings",
+                "{{listingId}}"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"the same listing\", () => pm.expect(pm.response.json().listing.id).to.eql(pm.environment.get(\"listingId\")));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Listing - unknown",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/listings/8b6f0d2e-0000-4000-8000-000000000000",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "listings",
+                "8b6f0d2e-0000-4000-8000-000000000000"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"error code is not_found\", () => pm.expect(pm.response.json().code).to.eql(\"not_found\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Listings - search",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/listings?q={{username}}&roles=SUPPORT,MID&gameModes=FLEX&voiceRequired=true&limit=10",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "listings"
+              ],
+              "query": [
+                {
+                  "key": "q",
+                  "value": "{{username}}"
+                },
+                {
+                  "key": "roles",
+                  "value": "SUPPORT,MID"
+                },
+                {
+                  "key": "gameModes",
+                  "value": "FLEX"
+                },
+                {
+                  "key": "voiceRequired",
+                  "value": "true"
+                },
+                {
+                  "key": "limit",
+                  "value": "10"
+                }
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"finds the new listing\", () => {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.listings.map((l) => l.id)).to.include(pm.environment.get(\"listingId\"));",
+                  "    pm.expect(body).to.have.property(\"nextCursor\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Listings - first page of 1",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/listings?limit=1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "listings"
+              ],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "1"
+                }
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"one listing and a cursor or the end\", () => {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.listings.length).to.be.at.most(1);",
+                  "    pm.expect(body.nextCursor === null || typeof body.nextCursor === \"string\").to.be.true;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Listings - invalid filter",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/listings?limit=99",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "listings"
+              ],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "99"
+                }
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"error code is invalid_field\", () => pm.expect(pm.response.json().code).to.eql(\"invalid_field\"));",
+                  "pm.test(\"names the field limit\", () => pm.expect(pm.response.json().field).to.eql(\"limit\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Listing - update",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/listings/{{listingId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "listings",
+                "{{listingId}}"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Postman: jednak duo\",\n  \"roles\": [\n    \"MID\"\n  ],\n  \"commitment\": \"ONE_DAY\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"every field replaced\", () => {",
+                  "    const l = pm.response.json().listing;",
+                  "    pm.expect(l.title).to.eql(\"Postman: jednak duo\");",
+                  "    pm.expect(l.type).to.eql(\"DUO\");",
+                  "    pm.expect(l.slots).to.eql(1);",
+                  "    pm.expect(l.gameModes).to.eql([]);",
+                  "    pm.expect(l.minRank).to.be.null;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "My listings",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/me/listings",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "me",
+                "listings"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"has the listing\", () => {",
+                  "    pm.expect(pm.response.json().listings.map((l) => l.id)).to.include(pm.environment.get(\"listingId\"));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Listing - close",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/listings/{{listingId}}/close",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "listings",
+                "{{listingId}}",
+                "close"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"closed\", () => {",
+                  "    const l = pm.response.json().listing;",
+                  "    pm.expect(l.status).to.eql(\"CLOSED\");",
+                  "    pm.expect(l.closedAt).to.be.a(\"string\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Listing - update, closed",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/listings/{{listingId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "listings",
+                "{{listingId}}"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Postman: za późno\",\n  \"roles\": [\n    \"MID\"\n  ],\n  \"commitment\": \"ONE_DAY\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"error code is listing_closed\", () => pm.expect(pm.response.json().code).to.eql(\"listing_closed\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Listings - search skips closed ones",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/listings?author={{username}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "listings"
+              ],
+              "query": [
+                {
+                  "key": "author",
+                  "value": "{{username}}"
+                }
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"the closed listing is not listed\", () => {",
+                  "    pm.expect(pm.response.json().listings.map((l) => l.id)).to.not.include(pm.environment.get(\"listingId\"));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "My listings - closed",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/me/listings?status=CLOSED",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "me",
+                "listings"
+              ],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "CLOSED"
+                }
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"only closed listings, with this one\", () => {",
+                  "    const list = pm.response.json().listings;",
+                  "    pm.expect(list.map((l) => l.id)).to.include(pm.environment.get(\"listingId\"));",
+                  "    list.forEach((l) => pm.expect(l.status).to.eql(\"CLOSED\"));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Listing - delete",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/listings/{{listingId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "listings",
+                "{{listingId}}"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 204\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Listing - get after delete",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/listings/{{listingId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "listings",
+                "{{listingId}}"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"error code is not_found\", () => pm.expect(pm.response.json().code).to.eql(\"not_found\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Avatar - not an image",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/me/avatar",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "me",
+                "avatar"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "image",
+                  "value": "this is text",
+                  "type": "text"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 415\", () => pm.response.to.have.status(415));",
+                  "pm.test(\"error code is unsupported_image\", () => pm.expect(pm.response.json().code).to.eql(\"unsupported_image\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Avatar - crop outside the image",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/me/avatar",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "me",
+                "avatar"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "image",
+                  "type": "file",
+                  "src": "avatar.png"
+                },
+                {
+                  "key": "x",
+                  "value": "150",
+                  "type": "text"
+                },
+                {
+                  "key": "y",
+                  "value": "0",
+                  "type": "text"
+                },
+                {
+                  "key": "width",
+                  "value": "200",
+                  "type": "text"
+                },
+                {
+                  "key": "height",
+                  "value": "200",
+                  "type": "text"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"error code is invalid_field\", () => pm.expect(pm.response.json().code).to.eql(\"invalid_field\"));",
+                  "pm.test(\"names the field crop\", () => pm.expect(pm.response.json().field).to.eql(\"crop\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Avatar - upload with crop",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/me/avatar",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "me",
+                "avatar"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "image",
+                  "type": "file",
+                  "src": "avatar.png"
+                },
+                {
+                  "key": "x",
+                  "value": "50",
+                  "type": "text"
+                },
+                {
+                  "key": "y",
+                  "value": "0",
+                  "type": "text"
+                },
+                {
+                  "key": "width",
+                  "value": "200",
+                  "type": "text"
+                },
+                {
+                  "key": "height",
+                  "value": "200",
+                  "type": "text"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"returns the new avatar URL\", () => {",
+                  "    const url = pm.response.json().avatarUrl;",
+                  "    pm.expect(url).to.match(/^\\/api\\/v1\\/avatars\\/[0-9a-f-]{36}$/);",
+                  "    pm.environment.set(\"avatarId\", url.split(\"/\").pop());",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Avatar - image (no token)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/avatars/{{avatarId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "avatars",
+                "{{avatarId}}"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"a JPEG cached for good\", () => {",
+                  "    pm.response.to.have.header(\"Content-Type\", \"image/jpeg\");",
+                  "    pm.expect(pm.response.headers.get(\"Cache-Control\")).to.include(\"immutable\");",
+                  "    pm.expect(pm.response.headers.get(\"ETag\")).to.include(pm.environment.get(\"avatarId\"));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Profile - has the avatar",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/me/profile",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "me",
+                "profile"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"avatarUrl points to it\", () => {",
+                  "    pm.expect(pm.response.json().profile.avatarUrl).to.eql(\"/api/v1/avatars/\" + pm.environment.get(\"avatarId\"));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Avatar - delete",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/me/avatar",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "me",
+                "avatar"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 204\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Avatar - image after delete",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/avatars/{{avatarId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "avatars",
+                "{{avatarId}}"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"error code is not_found\", () => pm.expect(pm.response.json().code).to.eql(\"not_found\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
           "name": "Refresh",
           "request": {
             "method": "POST",
@@ -1320,22 +2994,17 @@
           },
           "event": [
             {
-              "listen": "prerequest",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.environment.set(\"previousAccessToken\", pm.environment.get(\"accessToken\"));"
-                ]
-              }
-            },
-            {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
-                  "pm.test(\"new access token\", () => {",
-                  "    pm.expect(pm.response.json().accessToken).to.not.eql(pm.environment.get(\"previousAccessToken\"));",
+                  "// Can equal the previous access token: one issued in the same second for",
+                  "// the same session has the same claims. The refresh cookie is what rotates.",
+                  "pm.test(\"an access token that hasn't expired\", () => {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.accessToken.split(\".\")).to.have.lengthOf(3);",
+                  "    pm.expect(new Date(body.accessTokenExpiresAt).getTime()).to.be.above(Date.now());",
                   "});",
                   "pm.test(\"still registered\", () => pm.expect(pm.response.json().user.registrationComplete).to.be.true);",
                   "",
@@ -1693,7 +3362,7 @@
         "exec": [
           "// Runs after every request.",
           "pm.test(\"responds within 2 s\", () => pm.expect(pm.response.responseTime).to.be.below(2000));",
-          "if (pm.response.text().length > 0) {",
+          "if (pm.response.text().length > 0 && !(pm.response.headers.get(\"Content-Type\") || \"\").startsWith(\"image/\")) {",
           "    pm.test(\"JSON response\", () => pm.response.to.have.header(\"Content-Type\", \"application/json\"));",
           "}"
         ]

@@ -1,0 +1,181 @@
+import { useEffect, useRef, useState } from "react";
+import { cx } from "../../../utils/cx";
+import { Icon } from "../Icon";
+import styles from "./SearchSelect.module.css";
+
+export interface SelectOption {
+  value: string;
+  label: string;
+}
+
+interface BaseProps {
+  /** Id of the trigger button, so a <label htmlFor> names it. */
+  id: string;
+  options: SelectOption[];
+  /** Trigger text when nothing is picked. */
+  placeholder: string;
+  /** Label and placeholder of the search box. */
+  searchLabel: string;
+  /** Shown when the search matches nothing. */
+  noResults: string;
+  invalid?: boolean;
+  /** Ids of the hint / error, for aria-describedby. */
+  describedBy?: string;
+}
+
+interface SingleProps extends BaseProps {
+  multiple?: false;
+  value: string;
+  onChange: (value: string) => void;
+}
+
+interface MultipleProps extends BaseProps {
+  multiple: true;
+  value: string[];
+  onChange: (value: string[]) => void;
+  /** Trigger text when more than 3 are picked, e.g. "Wybrano: 5". */
+  countLabel: (count: number) => string;
+}
+
+export type SearchSelectProps = SingleProps | MultipleProps;
+
+/**
+ * Dropdown with a search box. Single mode picks one option and closes;
+ * multiple mode shows a checkbox per option.
+ */
+export function SearchSelect(props: SearchSelectProps) {
+  const { id, options, placeholder, searchLabel, noResults, invalid, describedBy } = props;
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const rootRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+
+  const selected = props.multiple ? props.value : props.value ? [props.value] : [];
+
+  function close(focusTrigger = false) {
+    setOpen(false);
+    setQuery("");
+    if (focusTrigger) triggerRef.current?.focus();
+  }
+
+  // Close on a click outside or Escape.
+  useEffect(() => {
+    if (!open) return;
+    const onPointerDown = (event: PointerEvent) => {
+      if (!rootRef.current?.contains(event.target as Node)) {
+        setOpen(false);
+        setQuery("");
+      }
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setOpen(false);
+        setQuery("");
+        triggerRef.current?.focus();
+      }
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [open]);
+
+  const needle = query.trim().toLowerCase();
+  const matches = options.filter((option) => option.label.toLowerCase().includes(needle));
+  // In multiple mode, picked options come first (sort is stable).
+  const visible = props.multiple
+    ? [...matches].sort((a, b) => Number(selected.includes(b.value)) - Number(selected.includes(a.value)))
+    : matches;
+
+  function pick(value: string) {
+    if (props.multiple) {
+      props.onChange(
+        props.value.includes(value) ? props.value.filter((item) => item !== value) : [...props.value, value],
+      );
+    } else {
+      props.onChange(value);
+      close(true);
+    }
+  }
+
+  const labels = options.filter((option) => selected.includes(option.value)).map((option) => option.label);
+  const summary =
+    labels.length === 0
+      ? placeholder
+      : props.multiple && labels.length > 3
+        ? props.countLabel(labels.length)
+        : labels.join(", ");
+
+  return (
+    <div className={styles.root} ref={rootRef}>
+      <button
+        ref={triggerRef}
+        id={id}
+        type="button"
+        className={cx(styles.trigger, open && styles.open, labels.length === 0 && styles.placeholder)}
+        aria-expanded={open}
+        aria-controls={`${id}-panel`}
+        aria-invalid={invalid}
+        aria-describedby={describedBy}
+        onClick={() => (open ? close() : setOpen(true))}
+      >
+        <span>{summary}</span>
+        <Icon name="chevron" size={14} />
+      </button>
+
+      {open && (
+        <div className={styles.panel} id={`${id}-panel`}>
+          <label className={styles.search}>
+            <Icon name="search" size={14} />
+            <input
+              autoFocus
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              onKeyDown={(event) => {
+                // Enter picks the first match instead of submitting the form.
+                if (event.key === "Enter") {
+                  event.preventDefault();
+                  if (visible[0]) pick(visible[0].value);
+                }
+              }}
+              placeholder={searchLabel}
+              aria-label={searchLabel}
+            />
+          </label>
+
+          {visible.length === 0 ? (
+            <p className={styles.none}>{noResults}</p>
+          ) : (
+            <ul className={styles.list}>
+              {visible.map((option) => (
+                <li key={option.value}>
+                  {props.multiple ? (
+                    <label className={styles.item}>
+                      <input
+                        type="checkbox"
+                        checked={selected.includes(option.value)}
+                        onChange={() => pick(option.value)}
+                      />
+                      {option.label}
+                    </label>
+                  ) : (
+                    <button
+                      type="button"
+                      className={cx(styles.item, selected.includes(option.value) && styles.active)}
+                      aria-pressed={selected.includes(option.value)}
+                      onClick={() => pick(option.value)}
+                    >
+                      {option.label}
+                    </button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

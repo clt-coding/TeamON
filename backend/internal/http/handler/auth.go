@@ -39,7 +39,7 @@ type AuthOptions struct {
 	// SecureCookies sets the Secure flag (HTTPS only). Off in development.
 	SecureCookies bool
 	// SameSite of the refresh cookie. Lax (the default) works when the
-	// frontend and API share a site (e.g. teamon.pl + api.teamon.pl, or two
+	// frontend and API share a site (e.g. teamon.games + api.teamon.games, or two
 	// localhost ports); None is needed when they are on different sites.
 	SameSite http.SameSite
 	// TrustProxy takes the client IP from X-Forwarded-For. Turn on only
@@ -294,11 +294,16 @@ func (h *Auth) clientInfo(r *http.Request) service.ClientInfo {
 }
 
 // clientIP returns the caller's IP, or "" if it can't be parsed.
+//
+// Behind a trusted proxy it uses the last X-Forwarded-For address: proxies
+// (Cloud Run, Render…) append the IP they saw to whatever the client sent,
+// so only the last entry can't be forged. The first one is whatever the
+// client put there, and trusting it would let anyone dodge the per-IP limits.
 func (h *Auth) clientIP(r *http.Request) string {
 	if h.opts.TrustProxy {
-		if fwd := r.Header.Get("X-Forwarded-For"); fwd != "" {
-			first, _, _ := strings.Cut(fwd, ",")
-			if ip := net.ParseIP(strings.TrimSpace(first)); ip != nil {
+		if values := r.Header.Values("X-Forwarded-For"); len(values) > 0 {
+			hops := strings.Split(values[len(values)-1], ",")
+			if ip := net.ParseIP(strings.TrimSpace(hops[len(hops)-1])); ip != nil {
 				return ip.String()
 			}
 		}

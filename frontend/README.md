@@ -33,14 +33,17 @@ Vite reads `.env.local` (ignored by git) for `dev`, `build` and the tests. Only 
 | -------------- | ----------------------- | ----------------------------------------------------------- |
 | `VITE_API_URL` | `http://localhost:8080` | backend base URL, without `/api/v1` and without a trailing `/` |
 
-Values are fixed at build time, so for a deploy set `VITE_API_URL` in the hosting's settings (e.g. Vercel → Environment Variables) before building.
+Values are fixed at build time, so for a deploy `VITE_API_URL` is a Cloudflare **build** variable (see [Deploy](#deploy-cloudflare-workers)); after changing it, rebuild the frontend.
 
 ## Calling the API
 
 Everything goes through `src/lib/api` (import from `src/lib/api`, not from the files inside):
 
-- `apiCall<T>(path, { method, body, auth, signal })` sends JSON with the refresh cookie (`credentials: "include"`) and the access token, and throws `ApiError` (`status`, `code`, `message`) on failure. Branch on `code`, e.g. `invalid_code`, `rate_limited`, `network_error`.
-- One function per endpoint: `startEmailAuth`, `verifyEmailCode`, `loginWithPassword`, `register`, `refresh`, `logout`, `getMe`, `getHealth`. New endpoints get their own file next to them (e.g. `listings.ts`) and are exported from `index.ts`.
+- `apiCall<T>(path, { method, body, auth, signal })` sends JSON (or `FormData` as it is) with the refresh cookie (`credentials: "include"`) and the access token, and throws `ApiError` (`status`, `code`, `message`, and `field` for `invalid_field`) on failure. Branch on `code`, e.g. `invalid_code`, `rate_limited`, `network_error`.
+- One function per endpoint: `startEmailAuth`, `verifyEmailCode`, `loginWithPassword`, `register`, `refresh`, `logout`, `getMe`, `getHealth`, `getMyProfile`, `updateMyProfile`, `getPlayerProfile`, `uploadAvatar`, `deleteAvatar`, `listListings`, `listMyListings`, `getListing`, `createListing`, `updateListing`, `closeListing`, `deleteListing`. New endpoints get their own file next to them and are exported from `index.ts`.
+- For profile forms: `toProfileInput(profile)` (the editable fields, or the defaults for `null`), `PROFILE_LIMITS` (the API's limits), `rankHasDivision(rank)`, and the allowed values `LOL_RANKS`, `LOL_POSITIONS`, `GENDERS`, `VOICE_CHAT_PREFS`, `PLAY_STYLES`.
+- For listing forms and filters: `toListingInput(listing)`, `LISTING_LIMITS`, and `LISTING_TYPES`, `GAME_MODES`, `COMMITMENTS`, `LISTING_STATUSES`. For avatars: `AVATAR_LIMITS` (size, accepted types for `<input accept>`).
+- `avatarUrl` (in profiles and in every listing's `author`) is already a full URL: put it straight into `<img src>`; `null` means no avatar.
 
 The access token is kept only in memory. On app start call `refresh()`: it restores the session from the httpOnly refresh cookie, or throws `invalid_session` when the user is signed out. An expired access token is refreshed automatically once per request.
 
@@ -56,7 +59,75 @@ if (!user.registrationComplete) {
 }
 ```
 
-The full list of endpoints and error codes is in [backend/README.md](../backend/README.md#endpoints).
+Profile form (saving replaces every field, so always send the whole form):
+
+```ts
+import { ApiError, getMyProfile, toProfileInput, updateMyProfile } from "../lib/api";
+
+const form = toProfileInput(await getMyProfile()); // null (never saved) → defaults
+form.riotId = "Nyx#EUW";
+try {
+  const saved = await updateMyProfile(form);
+} catch (err) {
+  if (err instanceof ApiError && err.code === "invalid_field") {
+    // show err.message next to the field err.field ("riotId", "age"…)
+  }
+}
+```
+
+Another player's profile: `getPlayerProfile(username)` (never has `discord`; `not_found` when there is no such player or they haven't saved a profile).
+
+Avatar with a crop: let the player pick a square in a crop component, then send the original file with the square **in pixels of the image** (react-easy-crop's `croppedAreaPixels`, not percentages). The server turns phone photos upright, crops, scales to 512×512 and returns the new URL:
+
+```ts
+import { ApiError, AVATAR_LIMITS, uploadAvatar } from "../lib/api";
+
+// <input type="file" accept={AVATAR_LIMITS.types.join(",")}>
+try {
+  const avatarUrl = await uploadAvatar(file, croppedAreaPixels); // { x, y, width, height }
+} catch (err) {
+  // image_too_large (over 10 MB / 25 MP), unsupported_image (e.g. HEIC),
+  // invalid_field with err.field "crop" (not a square inside the image, under 64 px)
+}
+```
+
+Listings: a feed with filters and "load more", and the player's own listings:
+
+```ts
+import { createListing, listListings, listMyListings, toListingInput } from "../lib/api";
+
+const page = await listListings({ roles: ["SUPPORT"], gameModes: ["FLEX"], minRank: "GOLD", q: "clash" });
+const more = page.nextCursor
+  ? await listListings({ roles: ["SUPPORT"], gameModes: ["FLEX"], minRank: "GOLD", q: "clash", cursor: page.nextCursor })
+  : null; // null cursor = last page
+
+const form = toListingInput(null); // defaults: DUO, 1 slot, ONE_DAY
+form.title = "Duo na wieczór";
+form.roles = ["MID"];
+const listing = await createListing(form);
+// profile_required (save a profile first), too_many_listings (5 active), invalid_field
+
+const mine = await listMyListings({ status: ["ACTIVE"] });
+```
+
+`updateListing(id, input)` replaces every field (`not_owner`, `listing_closed`), `closeListing(id)` keeps the listing visible as `CLOSED`, `deleteListing(id)` removes it. A listing's `author` is the public profile, without `discord`.
+
+The full list of endpoints, field rules and error codes is in [backend/README.md](../backend/README.md#endpoints).
+
+## Deploy (Cloudflare Workers)
+
+The app is deployed as a Cloudflare Worker that only serves the built files ([wrangler.jsonc](wrangler.jsonc)). Workers Builds deploys every push to `main`, and builds a preview for other branches.
+
+| Setting (Worker → Settings → Build) | Value                 |
+| ----------------------------------- | --------------------- |
+| Root directory (Path)               | `frontend`            |
+| Build command                       | `npm run build`       |
+| Deploy command                      | `npx wrangler deploy` |
+| Build variables                     | `VITE_API_URL`, `NODE_VERSION=22` |
+
+`VITE_API_URL` must be a **build** variable (it is baked in by `vite build`); the Worker's runtime variables don't reach the app. Unknown paths return `index.html` (`not_found_handling: "single-page-application"`), so React Router routes work on refresh. The `name` in `wrangler.jsonc` must match the Worker's name in the dashboard.
+
+The backend has to allow the frontend's address in `CORS_ALLOWED_ORIGINS`.
 
 ## Tests
 

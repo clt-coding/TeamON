@@ -1,0 +1,145 @@
+name: Backend deploy
+
+# Deploys the API to Google Cloud Run after backend changes land on main:
+#   1. applies new database migrations (backend-migrate.yml),
+#   2. builds backend/Dockerfile and pushes it to Artifact Registry,
+#   3. deploys it to Cloud Run and checks /api/v1/health.
+#
+# GitHub signs in to Google with Workload Identity Federation (a short-lived
+# OIDC token), so no Google key is stored in GitHub. One-time setup, including
+# the gcloud commands: backend/README.md → "Deploy (Google Cloud Run)".
+#
+# Variables (Settings → Secrets and variables → Actions → Variables):
+#   GCP_PROJECT_ID         Google Cloud project id
+#   GCP_REGION             Cloud Run + Artifact Registry region, e.g. europe-west1
+#   GCP_WIF_PROVIDER       projects/<number>/locations/global/workloadIdentityPools/github/providers/teamon
+#   GCP_DEPLOY_SA          service account this workflow acts as
+#   GCP_RUNTIME_SA         service account the API runs as
+#   CORS_ALLOWED_ORIGINS   frontend origins, e.g. https://teamon.games,https://www.teamon.games
+#   EMAIL_FROM             e.g. TeamON <noreply@teamon.games>
+#   COOKIE_SAMESITE        optional, default lax; none while the frontend and API
+#                          are on different sites (e.g. *.workers.dev + *.run.app)
+# Secrets live in Google Secret Manager, not in GitHub: teamon-database-url,
+# teamon-jwt-secret, teamon-otp-secret, teamon-resend-api-key.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "backend/**"
+      - "!backend/**/*.md"
+      - "!backend/postman/**"
+      - "!backend/.env.example"
+      - ".github/workflows/backend-deploy.yml"
+      - ".github/workflows/backend-migrate.yml"
+  workflow_dispatch:
+
+# One deploy at a time; a newer push waits instead of cancelling a deploy halfway.
+concurrency:
+  group: backend-deploy
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  migrate:
+    name: Migrate
+    uses: ./.github/workflows/backend-migrate.yml
+    secrets: inherit
+
+  deploy:
+    name: Build and deploy to Cloud Run
+    needs: migrate
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # lets google-github-actions/auth request the GitHub OIDC token
+    env:
+      SERVICE: teamon-api
+      REPOSITORY: teamon
+      PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
+      REGION: ${{ vars.GCP_REGION }}
+      WIF_PROVIDER: ${{ vars.GCP_WIF_PROVIDER }}
+      DEPLOY_SA: ${{ vars.GCP_DEPLOY_SA }}
+      RUNTIME_SA: ${{ vars.GCP_RUNTIME_SA }}
+      CORS_ALLOWED_ORIGINS: ${{ vars.CORS_ALLOWED_ORIGINS }}
+      EMAIL_FROM: ${{ vars.EMAIL_FROM }}
+      COOKIE_SAMESITE: ${{ vars.COOKIE_SAMESITE || 'lax' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check configuration
+        run: |
+          missing=0
+          for name in PROJECT_ID REGION WIF_PROVIDER DEPLOY_SA RUNTIME_SA CORS_ALLOWED_ORIGINS EMAIL_FROM; do
+            if [ -z "${!name}" ]; then
+              echo "::error::$name is not set (see the setup notes at the top of backend-deploy.yml)"
+              missing=1
+            fi
+          done
+          exit "$missing"
+
+      - uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOY_SA }}
+
+      - uses: google-github-actions/setup-gcloud@v3
+
+      - name: Build and push the image
+        working-directory: backend
+        run: |
+          image="$REGION-docker.pkg.dev/$PROJECT_ID/$REPOSITORY/$SERVICE:$GITHUB_SHA"
+          gcloud auth configure-docker "$REGION-docker.pkg.dev" --quiet
+          docker build --tag "$image" .
+          docker push "$image"
+          echo "IMAGE=$image" >> "$GITHUB_ENV"
+
+      # Every deploy sets the whole configuration, so the service always matches
+      # this file. jq writes the env file so values with spaces, commas or <>
+      # (CORS list, EMAIL_FROM) are quoted correctly.
+      - name: Deploy to Cloud Run
+        run: |
+          jq -n \
+            --arg cors "$CORS_ALLOWED_ORIGINS" \
+            --arg from "$EMAIL_FROM" \
+            --arg samesite "$COOKIE_SAMESITE" \
+            '{
+              APP_ENV: "production",
+              LOG_LEVEL: "info",
+              TRUST_PROXY: "true",
+              COOKIE_SAMESITE: $samesite,
+              DB_MAX_CONNS: "5",
+              DB_MIN_CONNS: "0",
+              CORS_ALLOWED_ORIGINS: $cors,
+              EMAIL_FROM: $from
+            }' > "$RUNNER_TEMP/env.yaml"
+
+          gcloud run deploy "$SERVICE" \
+            --project "$PROJECT_ID" \
+            --region "$REGION" \
+            --image "$IMAGE" \
+            --service-account "$RUNTIME_SA" \
+            --env-vars-file "$RUNNER_TEMP/env.yaml" \
+            --set-secrets "DATABASE_URL=teamon-database-url:latest,JWT_SECRET=teamon-jwt-secret:latest,OTP_SECRET=teamon-otp-secret:latest,RESEND_API_KEY=teamon-resend-api-key:latest" \
+            --port 8080 \
+            --cpu 1 \
+            --memory 512Mi \
+            --min-instances 0 \
+            --max-instances 2 \
+            --concurrency 80 \
+            --allow-unauthenticated \
+            --quiet
+
+          url="$(gcloud run services describe "$SERVICE" --project "$PROJECT_ID" --region "$REGION" --format 'value(status.url)')"
+          echo "URL=$url" >> "$GITHUB_ENV"
+
+      - name: Health check
+        run: |
+          curl --fail --silent --show-error --retry 5 --retry-delay 3 --retry-all-errors "$URL/api/v1/health"
+          {
+            echo "### Deployed $SERVICE"
+            echo "- URL: $URL"
+            echo "- Image: \`$IMAGE\`"
+          } >> "$GITHUB_STEP_SUMMARY"

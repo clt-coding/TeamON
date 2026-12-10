@@ -1,8 +1,12 @@
 name: Backend migrate
 
 # Applies new SQL migrations from backend/supabase/migrations to the Supabase
-# project after they land on main. Only migrations that aren't in the
-# project's history table yet are applied.
+# project. Only migrations that aren't in the project's history table yet are
+# applied, so running it with nothing new is a no-op.
+#
+# Runs as the first step of backend-deploy.yml on every backend change on
+# main, so the database is migrated before the new API version goes live.
+# Can also be run by hand (Actions → Backend migrate → Run workflow).
 #
 # Setup (Settings → Secrets and variables → Actions):
 #   secret   SUPABASE_ACCESS_TOKEN  Supabase dashboard → Account → Access Tokens
@@ -12,11 +16,7 @@ name: Backend migrate
 # so every migration waits for a manual approval before it runs.
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - "backend/supabase/migrations/**"
-      - ".github/workflows/backend-migrate.yml"
+  workflow_call:
   workflow_dispatch:
 
 # Never run two migrations at once, and never cancel one halfway.

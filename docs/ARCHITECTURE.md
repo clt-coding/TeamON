@@ -11,7 +11,7 @@ TeamON/
 ├── .github/
 │   ├── actions/setup-frontend/   # shared CI setup step (Node + npm ci)
 │   ├── actions/setup-backend/    # shared CI setup step (Go + go mod download)
-│   └── workflows/                # frontend-* and backend-* lint, tests, build
+│   └── workflows/                # frontend-* and backend-* lint, tests, build; backend migrate + deploy
 ├── docs/                         # project documentation
 ├── frontend/                     # React web app
 └── backend/                      # Go API + Supabase migrations
@@ -39,16 +39,16 @@ frontend/src/
 
 **Routes:**
 
-| Path                  | Page          | What it shows                              |
-| --------------------- | ------------- | ------------------------------------------ |
-| `/`                   | LandingPage   | marketing / intro page                     |
-| `/dashboard`          | DashboardPage | player listings with filters and sorting   |
-| `/profile/:username`  | ProfilePage   | a player's profile and their open listings |
-| `/profile/me`         | ProfilePage   | the logged-in user's own profile           |
+| Path                 | Page          | What it shows                              |
+| -------------------- | ------------- | ------------------------------------------ |
+| `/`                  | LandingPage   | marketing / intro page                     |
+| `/dashboard`         | DashboardPage | player listings with filters and sorting   |
+| `/profile/:username` | ProfilePage   | a player's profile and their open listings |
+| `/profile/me`        | ProfilePage   | the logged-in user's own profile           |
 
 ### Where the data comes from today
 
-The pages don't call the backend yet. The API client for the existing auth endpoints is ready in `frontend/src/lib/api` (see [Connecting the frontend](#connecting-the-frontend)), but there are no sign-in screens using it, and the backend has no player or listing endpoints yet. All page data is hard-coded in `frontend/src/data/players.mock.ts`:
+Sign-in and registration use the API (`pages/AuthPage`, `context/AuthContext`, through `frontend/src/lib/api`; see [Connecting the frontend](#connecting-the-frontend)). The player fields of the registration form (Discord, age, country, languages) are still kept only in `localStorage` (`context/AuthContext/profileStore.ts`), although the profile endpoints now exist. The other pages don't call the backend yet, although the profile, avatar and listing endpoints exist and `frontend/src/lib/api` has functions for them. Their data is hard-coded in `frontend/src/data/players.mock.ts`:
 
 - `players`: the list shown on the dashboard and landing page
 - `currentUser`: a fake logged-in user (just `players[0]`)
@@ -64,7 +64,7 @@ Static reference data lives in `frontend/src/data/` and can stay on the frontend
 
 **Stack:** Go, standard library `net/http` (Go 1.22+ routing), PostgreSQL on **Supabase** via a `pgx` connection pool, migrations with the Supabase CLI, [Air](https://github.com/air-verse/air) for live reload. How to run it locally: [backend/README.md](../backend/README.md).
 
-**Current state:** server skeleton with config, logging, graceful shutdown and `GET /api/v1/health` (pings the database). The first migration (`backend/supabase/migrations/*_init_schema.sql`) creates the full schema: auth (`users`, `otp_codes`, `passkey_credentials`, `webauthn_ceremonies`, `sessions`) and the domain (`player_profiles`, `listings`, `applications`, `chat_messages`). Auth endpoints are done (email code sign-in/sign-up, registration form, password sign-in with lockout, refresh, logout, `/me`; see [backend/README.md](../backend/README.md#endpoints)); the second migration makes `users.username` optional until the registration form is submitted. No listing/profile endpoints yet.
+**Current state:** server skeleton with config, logging, graceful shutdown and `GET /api/v1/health` (pings the database). The first migration (`backend/supabase/migrations/*_init_schema.sql`) creates the full schema: auth (`users`, `otp_codes`, `passkey_credentials`, `webauthn_ceremonies`, `sessions`) and the domain (`player_profiles`, `listings`, `applications`, `chat_messages`). Auth endpoints are done (email code sign-in/sign-up, registration form, password sign-in with lockout, refresh, logout, `/me`; see [backend/README.md](../backend/README.md#endpoints)); the second migration makes `users.username` optional until the registration form is submitted. Profiles are done: `GET` / `PUT /api/v1/me/profile` read and save the signed-in player's own profile (with their Discord tag; the API validates every field with the same rules as the database), and `GET /api/v1/players/{username}` returns another player's public profile, never with the Discord tag. Avatars are done: an upload with a crop is turned upright, cut, scaled to 512×512 JPEG on the server and served from `GET /api/v1/avatars/{id}`. Listings are done: create, update, close, delete (author only), and a search of active listings with filters and cursor pages; the author shown with a listing is the public profile, without Discord. Applications aren't done yet.
 
 **Auth:** by **email one-time code**, **passkey** (WebAuthn) or an optional **password**. The password is never stored in plain text, only as an argon2id hash (bcrypt also accepted); OTP codes and session tokens are stored only as hashes. Password sign-in locks the account for a while after too many failed attempts (`users.failed_login_attempts`, `users.locked_until`), and "forgot password" uses an email code (`RESET_PASSWORD`).
 
@@ -72,8 +72,8 @@ Static reference data lives in `frontend/src/data/` and can stay on the frontend
 
 Taken from the current frontend and the features in the [README](../README.md):
 
-1. **Players / profiles**: list, get by username, and create/update your own profile.
-2. **Listings**: players post announcements ("looking for a duo", "need a support for a tournament"). The dashboard needs to list them with filters, search and sorting.
+1. **Players / profiles**: get by username, and create/update your own profile (done). A list of players comes with listings.
+2. **Listings**: players post announcements ("looking for a duo", "need a support for a tournament"). The dashboard needs to list them with filters, search and sorting (done in the API, including `TOURNAMENT` listings).
 3. **Applications**: a player applies to a listing, and the listing owner accepts or rejects them.
 4. **Private contact info**: a player's Discord tag stays hidden until the listing owner **accepts** their application. The backend must enforce this. Hiding it only in the UI isn't enough, because anyone can read the API response.
 5. **Auth**: users need to sign in so there's a real "me" instead of `currentUser`. Email one-time code, passkey or password (see above).
@@ -157,40 +157,48 @@ backend/
 
 Same pattern as the frontend: each workflow runs only on changes to `backend/**` (plus its own file and `.github/actions/setup-backend/**`), and they share the `setup-backend` action.
 
-| Workflow            | What it runs                                                                                   |
-| ------------------- | ---------------------------------------------------------------------------------------------- |
-| `backend-lint.yml`  | `go mod tidy -diff`, golangci-lint (pinned version)                                            |
-| `backend-tests.yml` | applies all migrations to Postgres 17, then `go test -race` (including the repository tests) with coverage in the job summary |
-| `backend-build.yml` | `go vet`, `go build ./cmd/api`                                                                 |
-| `backend-migrate.yml` | on push to `main` touching `backend/supabase/migrations/**`: checks the migrations on a clean Postgres, then `supabase db push` to the Supabase project (`production` environment; setup in [backend/README.md](../backend/README.md)) |
+| Workflow              | What it runs                                                                                                                                                                                                                                                                                                                                  |
+| --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `backend-lint.yml`    | `go mod tidy -diff`, golangci-lint (pinned version)                                                                                                                                                                                                                                                                                           |
+| `backend-tests.yml`   | applies all migrations to Postgres 17, then `go test -race` (including the repository tests) with coverage in the job summary                                                                                                                                                                                                                 |
+| `backend-build.yml`   | `go vet`, `go build ./cmd/api`                                                                                                                                                                                                                                                                                                                |
+| `backend-migrate.yml` | called by `backend-deploy.yml` (or run by hand): checks the migrations on a clean Postgres, then `supabase db push` to the Supabase project (`production` environment; setup in [backend/README.md](../backend/README.md))                                                                                                                    |
+| `backend-deploy.yml`  | on push to `main` touching `backend/**`: runs `backend-migrate.yml`, then builds `backend/Dockerfile`, pushes it to Artifact Registry, deploys it to Cloud Run and checks `/api/v1/health`. Signs in to Google with Workload Identity Federation (no stored keys); setup in [backend/README.md](../backend/README.md#deploy-google-cloud-run) |
+
+The frontend is deployed by Cloudflare Workers Builds (configured in the Cloudflare dashboard, not a GitHub workflow): every push to `main` is built and deployed, other branches get preview URLs. Settings: [frontend/README.md](../frontend/README.md#deploy-cloudflare-workers).
 
 ### Connecting the frontend
 
 Done:
 
-- **API client** in `frontend/src/lib/api/`: `apiCall` in `client.ts` and one module per resource (`auth.ts`, `health.ts`; next e.g. `listings.ts`), all exported from `index.ts`. Usage: [frontend/README.md](../frontend/README.md#calling-the-api).
+- **API client** in `frontend/src/lib/api/`: `apiCall` in `client.ts` and one module per resource (`auth.ts`, `health.ts`, `profile.ts`, `avatar.ts`, `listings.ts`), all exported from `index.ts`. Usage: [frontend/README.md](../frontend/README.md#calling-the-api).
 - **API address** from the Vite env variable `VITE_API_URL` (default `http://localhost:8080`; `frontend/.env.example`). It is built into the bundle, so it is set in the hosting's settings at build time.
 - **Tokens:** the access token is kept only in memory (not `localStorage`, which any injected script could read). The refresh token is an httpOnly cookie the frontend never sees. `refresh()` on app start restores the session, and `apiCall` refreshes an expired access token by itself.
+- **Sign-in screens:** email → code → register form when `user.registrationComplete` is `false`, plus password sign-in; the signed-in user is in `AuthContext`.
+- **Profile functions** in `lib/api/profile.ts`: `getMyProfile`, `updateMyProfile`, `getPlayerProfile`, plus `toProfileInput` (form values from a profile, or the defaults) and `PROFILE_LIMITS` (the API's validation limits).
+- **Avatar functions** in `lib/api/avatar.ts`: `uploadAvatar(file, crop)` (the crop in pixels, as crop components return it) and `deleteAvatar`. Every `avatarUrl` lib/api returns is a full URL for `<img src>`.
+- **Listing functions** in `lib/api/listings.ts`: `listListings(filters)` (pages with `nextCursor`), `listMyListings`, `getListing`, `createListing`, `updateListing`, `closeListing`, `deleteListing`, plus `toListingInput` and `LISTING_LIMITS`.
 
 Next:
 
-1. Sign-in screens: email → code → register form when `user.registrationComplete` is `false`, plus password sign-in; a signed-in user in context instead of `currentUser`.
-2. Replace the imports from `data/players.mock.ts` page by page as the endpoints appear. Keep the mock file for tests.
-3. Move filtering and sorting to the backend once the data is large enough that loading everything in the browser is slow.
+1. Save the registration form's player fields with `updateMyProfile` instead of `profileStore.ts` (`localStorage`), and load them with `getMyProfile`. Show an `invalid_field` error next to the field named in `ApiError.field`.
+2. Profile page on `getPlayerProfile` (and `getMyProfile` for `/profile/me`), with a form to edit your own profile and an avatar picker with a crop (`uploadAvatar`). Its "open listings" come from `listListings({ author })`.
+3. Dashboard on `listListings`: the filters become query parameters (the backend filters and sorts), "load more" passes `nextCursor`. A form to post a listing (`createListing`), and "my listings" with close / delete. Keep `data/players.mock.ts` for tests.
 
 ## Decisions still open
 
-| Decision            | Notes                                                         |
-| ------------------- | ------------------------------------------------------------- |
-| Hosting / deploy    | for both frontend and backend                                 |
-| Real-time "online"  | the `online` flag needs presence tracking or should be dropped (the schema has `sessions.last_used_at`, enough for "active recently") |
+| Decision           | Notes                                                                                                                                                                                                           |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Real-time "online" | the `online` flag needs presence tracking or should be dropped (the schema has `sessions.last_used_at`, enough for "active recently"). Until then a profile has `lookingNow`, a flag the player sets themselves |
 
 When one of these is decided, update this document in the same PR.
 
 ### Decided
 
-| Decision          | Choice                                                                   |
-| ----------------- | ------------------------------------------------------------------------ |
-| Go HTTP framework | standard library `net/http` (Go 1.22+ method/path patterns)              |
-| Database          | PostgreSQL on Supabase, `pgx` pool; migrations in `backend/supabase/migrations`, applied with `supabase db push` |
-| Auth              | email OTP + passkeys (WebAuthn) + optional password (argon2id)         |
+| Decision          | Choice                                                                                                                                                                                                                                                                       |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Go HTTP framework | standard library `net/http` (Go 1.22+ method/path patterns)                                                                                                                                                                                                                  |
+| Database          | PostgreSQL on Supabase, `pgx` pool; migrations in `backend/supabase/migrations`, applied with `supabase db push`                                                                                                                                                             |
+| Auth              | email OTP + passkeys (WebAuthn) + optional password (argon2id)                                                                                                                                                                                                               |
+| Hosting           | frontend: Cloudflare Workers (static assets); backend: Google Cloud Run (`europe-west1`, scales to zero), image in Artifact Registry, secrets in Secret Manager. Domains: frontend on `teamon.games`, API on `api.teamon.games`, so the refresh cookie stays same-site       |
+| Avatars           | cropped and scaled on the server (512×512 JPEG, tens of KB) and stored in PostgreSQL (`avatars.image`), served by the API with a one-year cache (a new upload gets a new URL). Move them to object storage (Supabase Storage / Cloud Storage) if the database grows too much |

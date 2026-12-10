@@ -395,8 +395,13 @@ func TestClientIP(t *testing.T) {
 		{"remote addr without port", false, "198.51.100.4", "", "198.51.100.4"},
 		{"garbage remote addr", false, "not-an-ip", "", ""},
 		{"ignores X-Forwarded-For by default", false, "10.0.0.1:5000", "203.0.113.9", "10.0.0.1"},
-		{"trusted proxy: first forwarded IP", true, "10.0.0.1:5000", "203.0.113.9, 10.0.0.2", "203.0.113.9"},
+		{"trusted proxy: single forwarded IP", true, "10.0.0.1:5000", "203.0.113.9", "203.0.113.9"},
+		// The proxy appends the address it saw; anything before it came from the client.
+		{"trusted proxy: ignores client-supplied hops", true, "10.0.0.1:5000", "1.2.3.4, 5.6.7.8, 203.0.113.9", "203.0.113.9"},
+		{"trusted proxy: ipv6", true, "10.0.0.1:5000", "1.2.3.4, 2001:db8::7", "2001:db8::7"},
+		{"trusted proxy: last header line wins", true, "10.0.0.1:5000", "1.2.3.4\n203.0.113.9", "203.0.113.9"},
 		{"trusted proxy: bad header falls back", true, "10.0.0.1:5000", "junk", "10.0.0.1"},
+		{"trusted proxy: forged last hop falls back", true, "10.0.0.1:5000", "203.0.113.9, junk", "10.0.0.1"},
 		{"trusted proxy: no header", true, "10.0.0.1:5000", "", "10.0.0.1"},
 	}
 	for _, tt := range tests {
@@ -404,8 +409,10 @@ func TestClientIP(t *testing.T) {
 			h, _ := newHandler(&fakeAuth{}, AuthOptions{TrustProxy: tt.trustProxy})
 			r := httptest.NewRequest(http.MethodGet, "/", nil)
 			r.RemoteAddr = tt.remote
-			if tt.forwarded != "" {
-				r.Header.Set("X-Forwarded-For", tt.forwarded)
+			for line := range strings.SplitSeq(tt.forwarded, "\n") {
+				if line != "" {
+					r.Header.Add("X-Forwarded-For", line)
+				}
 			}
 			if got := h.clientIP(r); got != tt.want {
 				t.Errorf("clientIP() = %q, want %q", got, tt.want)

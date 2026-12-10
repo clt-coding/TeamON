@@ -1,4 +1,5 @@
-import { Link } from "react-router";
+import { Link, useNavigate } from "react-router";
+import { useAuth } from "../../../context/AuthContext";
 import { Icon } from "../../ui/Icon";
 import { LanguageToggle } from "../../ui/LanguageToggle";
 import { Logo } from "../../ui/Logo";
@@ -11,6 +12,14 @@ import styles from "./Topbar.module.css";
 
 export function Topbar() {
   const { t } = useTranslation();
+  const navigate = useNavigate();
+  const { user, signOut } = useAuth();
+
+  async function handleSignOut() {
+    await signOut();
+    navigate(ROUTES.home);
+  }
+
   return (
     <header className={styles.topbar}>
       <Logo />
@@ -34,6 +43,11 @@ export function Topbar() {
           </span>
           <Icon name="chevron" size={16} />
         </Link>
+        {user && (
+          <button type="button" className={styles.logout} onClick={handleSignOut}>
+            {t("topbar.logout")}
+          </button>
+        )}
       </div>
     </header>
   );

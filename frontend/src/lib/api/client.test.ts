@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { API_URL, ApiError, apiCall, getAccessToken, setAccessToken, setRefreshHandler } from "./client";
+import { API_URL, ApiError, apiCall, apiUrl, getAccessToken, setAccessToken, setRefreshHandler } from "./client";
 import { fetchCall, jsonResponse, mockFetch } from "./testUtils";
 
 beforeEach(() => {
@@ -41,6 +41,18 @@ describe("apiCall", () => {
     expect(call.body).toEqual({ a: 1 });
   });
 
+  it("sends FormData as it is, letting the browser set Content-Type", async () => {
+    const fetch = mockFetch(jsonResponse(200, {}));
+    const form = new FormData();
+    form.set("x", "1");
+
+    await apiCall("/upload", { method: "PUT", body: form });
+
+    const call = fetchCall(fetch);
+    expect(call.form).toBe(form);
+    expect(call.headers["Content-Type"]).toBeUndefined();
+  });
+
   it("returns undefined for an empty body (204)", async () => {
     mockFetch(jsonResponse(204));
     await expect(apiCall("/x", { method: "POST" })).resolves.toBeUndefined();
@@ -75,6 +87,17 @@ describe("apiCall", () => {
 
     expect(err).toBeInstanceOf(ApiError);
     expect(err).toMatchObject({ name: "ApiError", status: 429, code: "rate_limited", message: "too many requests" });
+    expect((err as ApiError).field).toBeUndefined();
+  });
+
+  it("keeps the invalid field's name of an invalid_field error", async () => {
+    mockFetch(jsonResponse(400, { error: "must look like Name#TAG", code: "invalid_field", field: "riotId" }));
+    await expect(apiCall("/x")).rejects.toMatchObject({ status: 400, code: "invalid_field", field: "riotId" });
+  });
+
+  it("ignores a field that isn't a string", async () => {
+    mockFetch(jsonResponse(400, { error: "bad", code: "invalid_field", field: 7 }));
+    await expect(apiCall("/x")).rejects.toMatchObject({ code: "invalid_field", field: undefined });
   });
 
   it("falls back to http_<status> when the error body isn't the API's", async () => {
@@ -160,5 +183,16 @@ describe("apiCall token refresh", () => {
 
     await expect(apiCall("/private")).rejects.toMatchObject({ code: "invalid_token" });
     expect(fetch).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("apiUrl", () => {
+  it("puts the API's base URL before a path", () => {
+    expect(apiUrl("/api/v1/avatars/a")).toBe(`${API_URL}/api/v1/avatars/a`);
+  });
+
+  it("keeps a full URL", () => {
+    expect(apiUrl("https://cdn.example.com/a.jpg")).toBe("https://cdn.example.com/a.jpg");
+    expect(apiUrl("HTTP://x/a")).toBe("HTTP://x/a");
   });
 });
