@@ -5,8 +5,7 @@ import type { Player } from "../../types";
 
 /**
  * Loads a page of API listings as UI Players while `enabled` (the API needs a
- * finished sign-up). Ids are negative so they never clash with mock players.
- * A failed load shows no listings instead of an error.
+ * finished sign-up). A failed load shows no listings instead of an error.
  */
 export function useListingPlayers(
   load: (signal: AbortSignal) => Promise<ListingPage>,

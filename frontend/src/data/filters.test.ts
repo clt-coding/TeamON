@@ -1,6 +1,6 @@
 import { CHAMPIONS } from "./champions";
 import { countActiveFilters, DEFAULT_FILTERS, isFullRankRange } from "./filters";
-import { players } from "./players.mock";
+import { players } from "../test/players";
 
 describe("countActiveFilters", () => {
   it("is 0 for the defaults", () => {
@@ -35,7 +35,7 @@ describe("CHAMPIONS", () => {
     expect([...CHAMPIONS].sort((a, b) => a.localeCompare(b, "en"))).toEqual(CHAMPIONS);
   });
 
-  it("contains every favourite champion used in the mock data", () => {
+  it("contains every favourite champion used in the test players", () => {
     for (const name of players.flatMap((p) => p.favouriteChampions)) {
       expect(CHAMPIONS).toContain(name);
     }

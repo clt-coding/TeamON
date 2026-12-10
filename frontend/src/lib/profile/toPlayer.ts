@@ -74,7 +74,6 @@ export function toPlayer(
 ): Player {
   const rank = formatRank(profile?.rank ?? null, profile?.rankDivision ?? null);
   return {
-    // UI ids are numbers for the mock data; API players are never in that list.
     id: 0,
     username: profile?.username ?? account?.username ?? "",
     age: profile?.age ?? registration?.age ?? 0,
@@ -101,7 +100,7 @@ export function toPlayer(
 /**
  * An API listing as a UI Player: the author's profile with the listing's
  * headline, description, game modes and date. `id` must be unique among the
- * shown cards and must not clash with the mock players' positive ids.
+ * shown cards.
  */
 export function listingToPlayer(listing: Listing, id: number): Player {
   return {

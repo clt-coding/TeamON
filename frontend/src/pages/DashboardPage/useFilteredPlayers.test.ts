@@ -1,6 +1,6 @@
 import { renderHook } from "@testing-library/react";
 import { DEFAULT_FILTERS, type Filters } from "../../data/filters";
-import { players } from "../../data/players.mock";
+import { players } from "../../test/players";
 import { filterPlayers, sortPlayers, useFilteredPlayers } from "./useFilteredPlayers";
 
 const run = (changes: Partial<Filters>, search = "") =>

@@ -1,7 +1,7 @@
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { vi } from "vitest";
-import { players } from "../../../../data/players.mock";
+import { players } from "../../../../test/players";
 import { ProfileHeader } from "./ProfileHeader";
 import { renderWithProviders } from "../../../../test/renderWithProviders";
 

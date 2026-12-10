@@ -4,7 +4,20 @@ import App from "./App";
 import { jsonResponse, mockFetch } from "./lib/api/testUtils";
 import { renderWithProviders } from "./test/renderWithProviders";
 import { SignIn } from "./test/SignIn";
-import { testProfile } from "./test/session";
+import { mockApi, testListing, testProfile } from "./test/session";
+
+const zoria = { ...testProfile, userId: "u2", username: "zoria" };
+
+/** Signed in, with one dashboard listing by zoria. */
+async function renderSignedInDashboard() {
+  mockApi({
+    "GET /api/v1/listings": () =>
+      jsonResponse(200, { listings: [{ ...testListing, author: zoria }], nextCursor: null }),
+    "GET /api/v1/players/zoria": () => jsonResponse(200, { profile: zoria }),
+  });
+  renderWithProviders(<App />, { initialEntries: ["/dashboard"], restoreSession: true });
+  await screen.findByText(testListing.title);
+}
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -19,9 +32,9 @@ describe("App routing", () => {
     ).toBeInTheDocument();
   });
 
-  it("sends a signed-out visitor from the topbar chip to sign in", async () => {
+  it("sends a signed-out visitor from the topbar to sign in", async () => {
     renderWithProviders(<App />, { initialEntries: ["/dashboard"] });
-    await userEvent.click(screen.getByRole("link", { name: "Mój profil: Nyxie" }));
+    await userEvent.click(screen.getByRole("link", { name: "Zaloguj się" }));
     expect(screen.getByRole("heading", { name: "Dołącz do TeamON" })).toBeInTheDocument();
   });
 
@@ -40,12 +53,12 @@ describe("App routing", () => {
   });
 
   it("goes from a listing to the author's profile", async () => {
-    renderWithProviders(<App />, { initialEntries: ["/dashboard"] });
-    await userEvent.click(screen.getByRole("button", { name: /Zdjęcie profilowe Vexon/ }));
+    await renderSignedInDashboard();
+    await userEvent.click(screen.getByRole("button", { name: /Zdjęcie profilowe zoria/ }));
     await userEvent.click(
       within(screen.getByRole("dialog")).getByRole("button", { name: "Zobacz profil" }),
     );
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Vexon");
+    expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent("zoria");
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
@@ -63,7 +76,7 @@ describe("App routing", () => {
 
 describe("App language switch", () => {
   it("switches the dashboard text and aria-labels to English", async () => {
-    renderWithProviders(<App />, { initialEntries: ["/dashboard"] });
+    await renderSignedInDashboard();
     expect(screen.getByRole("heading", { name: "Czego szukasz?" })).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole("button", { name: "EN" }));
@@ -74,14 +87,14 @@ describe("App language switch", () => {
     expect(screen.getByRole("button", { name: "Clear filters" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Collapse filters" })).toBeInTheDocument();
     expect(screen.getByRole("group", { name: "Choose language" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "My profile: Nyxie" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "My profile: kasia_top" })).toBeInTheDocument();
     expect(screen.getByPlaceholderText("Search player...")).toBeInTheDocument();
   });
 
   it("shows the listing modal in English", async () => {
-    renderWithProviders(<App />, { initialEntries: ["/dashboard"] });
+    await renderSignedInDashboard();
     await userEvent.click(screen.getByRole("button", { name: "EN" }));
-    await userEvent.click(screen.getByRole("button", { name: /Profile photo of Vexon/ }));
+    await userEvent.click(screen.getByRole("button", { name: /Profile photo of zoria/ }));
 
     const dialog = screen.getByRole("dialog", { name: "Listing details" });
     expect(within(dialog).getByRole("button", { name: "View profile" })).toBeInTheDocument();
@@ -101,16 +114,16 @@ describe("App language switch", () => {
 
 describe("App theme switch", () => {
   it("toggles between dark and light theme across pages", async () => {
-    renderWithProviders(<App />, { initialEntries: ["/dashboard"] });
+    await renderSignedInDashboard();
     expect(document.documentElement.dataset.theme).toBe("dark");
 
     await userEvent.click(screen.getByRole("button", { name: "Jasny motyw" }));
     expect(document.documentElement.dataset.theme).toBe("light");
 
     // Navigate to a profile page and verify theme persists across routes
-    await userEvent.click(screen.getByRole("button", { name: /Zdjęcie profilowe Vexon/ }));
+    await userEvent.click(screen.getByRole("button", { name: /Zdjęcie profilowe zoria/ }));
     await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Zobacz profil" }));
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Vexon");
+    expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent("zoria");
     expect(document.documentElement.dataset.theme).toBe("light");
 
     await userEvent.click(screen.getByRole("button", { name: "Ciemny motyw" }));

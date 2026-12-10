@@ -6,7 +6,6 @@ import { Icon } from "../../ui/Icon";
 import { LanguageToggle } from "../../ui/LanguageToggle";
 import { Logo } from "../../ui/Logo";
 import { ThemeToggle } from "../../ui/ThemeToggle";
-import { currentUser } from "../../../data/players.mock";
 import { useTranslation } from "../../../i18n";
 import { ROUTES } from "../../../routes";
 import { cx } from "../../../utils/cx";
@@ -16,8 +15,7 @@ export function Topbar() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { user, signOut } = useAuth();
-  // Signed out (the POC demo) the chip still shows the mock player.
-  const me = useMyProfile().player ?? currentUser;
+  const me = useMyProfile().player;
 
   async function handleSignOut() {
     await signOut();
@@ -43,18 +41,26 @@ export function Topbar() {
           <span aria-hidden="true">+</span>
           <span className={styles.newListingText}>{t("listings.newListing")}</span>
         </Button>
-        <Link
-          to={ROUTES.myProfile}
-          className={styles.profileChip}
-          aria-label={t("topbar.myProfile", { name: me.username })}
-        >
-          <img src={me.image} alt="" />
-          <span>
-            <small>{t("topbar.loggedInAs")}</small>
-            {me.username}
-          </span>
-          <Icon name="chevron" size={16} />
-        </Link>
+        {me ? (
+          <Link
+            to={ROUTES.myProfile}
+            className={styles.profileChip}
+            aria-label={t("topbar.myProfile", { name: me.username })}
+          >
+            <img src={me.image} alt="" />
+            <span>
+              <small>{t("topbar.loggedInAs")}</small>
+              {me.username}
+            </span>
+            <Icon name="chevron" size={16} />
+          </Link>
+        ) : (
+          !user && (
+            <Link to={ROUTES.auth} className={styles.logout}>
+              {t("topbar.signIn")}
+            </Link>
+          )
+        )}
         {user && (
           <button type="button" className={styles.logout} onClick={handleSignOut}>
             {t("topbar.logout")}

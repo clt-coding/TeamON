@@ -3,7 +3,6 @@ import { Navigate, useNavigate, useParams } from "react-router";
 import { ListingDetailModal } from "../../components/player/ListingDetailModal";
 import { useAuth } from "../../context/AuthContext";
 import { useMyProfile } from "../../context/MyProfileContext";
-import { findPlayerByUsername } from "../../data/players.mock";
 import { RoleIcon } from "../../components/ui/RoleIcon";
 import { displayRoles } from "../../data/positions";
 import { rankEmblem } from "../../data/ranks";
@@ -36,8 +35,7 @@ export function ProfilePage() {
     myProfile.player !== null &&
     (isMe || username.toLowerCase() === myProfile.player.username.toLowerCase());
 
-  // Other players come from the API (it needs a finished sign-up); the
-  // dashboard's mock players stay as a fallback until it lists real ones.
+  // Other players come from the API (it needs a finished sign-up).
   const canAskApi = Boolean(user?.registrationComplete) && !isMe && !isOwnProfile;
   const other = usePlayerProfile(username, canAskApi);
   const myListings = useListingPlayers(
@@ -45,9 +43,9 @@ export function ProfilePage() {
     isOwnProfile,
   );
 
-  if (isMe && authStatus === "signedOut") return <Navigate to={ROUTES.auth} replace />;
+  if (authStatus === "signedOut") return <Navigate to={ROUTES.auth} replace />;
 
-  const player = isOwnProfile ? myProfile.player : (other.player ?? findPlayerByUsername(username));
+  const player = isOwnProfile ? myProfile.player : other.player;
   const loading = authStatus === "loading" || myProfile.status === "loading" || other.loading;
 
   if (!player) {

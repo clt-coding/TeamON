@@ -1,4 +1,4 @@
-import { players } from "../../../../data/players.mock";
+import { players } from "../../../../test/players";
 import type { Player } from "../../../../types";
 import { editsFromForm, formFromPlayer } from "./form";
 

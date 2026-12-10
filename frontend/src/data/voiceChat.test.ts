@@ -1,4 +1,4 @@
-import { players } from "./players.mock";
+import { players } from "../test/players";
 import { matchesVoiceChat } from "./voiceChat";
 
 const withVoice = { ...players[0], voiceChat: "Discord" };

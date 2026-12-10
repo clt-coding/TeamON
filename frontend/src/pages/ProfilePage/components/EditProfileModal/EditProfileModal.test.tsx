@@ -1,13 +1,13 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { players } from "../../../../data/players.mock";
+import { players } from "../../../../test/players";
 import { ApiError } from "../../../../lib/api";
 import { renderWithProviders } from "../../../../test/renderWithProviders";
 import { EditProfileModal } from "./EditProfileModal";
 
-// Nyxie: 22, PL, Support, PL / EN, Diamond IV, Discord.
-const player = players[0];
+// Nyxie: 22, PL, Support, PL / EN, Diamond IV, Discord; with a saved photo.
+const player = { ...players[0], image: "/api/v1/avatars/a1" };
 
 function renderModal(onSave = vi.fn().mockResolvedValue(undefined)) {
   const onCancel = vi.fn();

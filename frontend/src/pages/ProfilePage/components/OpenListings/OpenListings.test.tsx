@@ -1,6 +1,6 @@
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { players } from "../../../../data/players.mock";
+import { players } from "../../../../test/players";
 import { OpenListings } from "./OpenListings";
 import { renderWithProviders } from "../../../../test/renderWithProviders";
 
