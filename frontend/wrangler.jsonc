@@ -1,0 +1,15 @@
+// Cloudflare Workers deploy of the built app (static files only, no server code).
+// Workers Builds runs `npm run build`, then `npx wrangler deploy` from frontend/.
+{
+  // Must match the Worker's name in the Cloudflare dashboard.
+  "name": "teamon",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./dist",
+    // Unknown paths (/dashboard, /profile/…) get index.html so React Router handles them.
+    "not_found_handling": "single-page-application"
+  },
+  // Lets `npx wrangler preview` (preview builds of non-main branches) run.
+  // Empty on purpose: assets and the settings above apply to previews too.
+  "previews": {}
+}

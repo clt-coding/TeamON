@@ -5,7 +5,7 @@
   gap: 46px;
   padding: 0 30px;
   border-bottom: 1px solid var(--line);
-  background: #0d0d11;
+  background: var(--bg-elevated);
   position: sticky;
   top: 0;
   z-index: 20;
@@ -22,7 +22,7 @@
   padding: 0 20px;
   border: 0;
   background: none;
-  color: #9e9ba6;
+  color: var(--muted);
   font-size: 12px;
   font-weight: 600;
   cursor: pointer;
@@ -68,13 +68,13 @@
 }
 .profileChip small {
   display: block;
-  color: #6c6976;
+  color: var(--muted-dim);
   font-size: 7px;
   letter-spacing: 0.1em;
   margin-bottom: 3px;
 }
 .profileChip svg {
-  color: #66636f;
+  color: var(--muted-dim);
   transform: rotate(90deg);
 }
 

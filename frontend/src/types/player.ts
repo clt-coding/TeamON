@@ -10,6 +10,7 @@ export type GameMode =
   | "Classic";
 
 export type Language = "PL" | "EN";
+export type Theme = "dark" | "light";
 
 export type Game = {
   name: string;

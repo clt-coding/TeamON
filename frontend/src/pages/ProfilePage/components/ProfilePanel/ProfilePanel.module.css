@@ -2,10 +2,10 @@
   min-height: 185px;
   padding: 27px;
   border: 1px solid var(--line);
-  background: #111116;
+  background: var(--surface);
 }
 .panel > span {
-  color: #716d79;
+  color: var(--muted-dim);
   font-size: 8px;
   font-weight: 700;
   letter-spacing: 0.14em;
@@ -17,7 +17,7 @@
 }
 .panel p {
   margin: 0;
-  color: #9996a1;
+  color: var(--muted);
   max-width: 620px;
   font-size: 12px;
   line-height: 1.8;

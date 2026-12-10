@@ -15,6 +15,7 @@
   object-fit: cover;
   border-radius: 50%;
   border: 1px solid #55515e;
+  border-color: var(--line-strong);
   filter: saturate(0.75);
 }
 .image :global(.live-dot) {
@@ -24,6 +25,7 @@
   border: 4px solid #0b0b0e;
   width: 15px;
   height: 15px;
+  border-color: var(--bg);
 }
 .title h1 {
   margin: 8px 0;
@@ -31,17 +33,18 @@
   letter-spacing: -0.05em;
 }
 .title h1 b {
-  color: #6e6b76;
+  color: var(--muted-dim);
   font-weight: 400;
 }
 .title p {
-  color: #8c8995;
+  color: var(--muted);
   font-size: 11px;
 }
 .title i {
   display: inline-block;
   height: 14px;
   border-left: 1px solid #393740;
+  border-left-color: var(--line-strong);
   margin: 0 12px -3px;
 }
 .action {

@@ -7,6 +7,6 @@
 }
 .empty p {
   margin: 0;
-  color: #6f6c77;
+  color: var(--muted-dim);
   font-size: 12px;
 }

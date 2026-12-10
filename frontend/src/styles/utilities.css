@@ -19,9 +19,9 @@
   height: 34px;
   align-items: center;
   justify-content: center;
-  color: #cbb8ff;
-  border: 1px solid #704eb8;
-  background: #24183f;
+  color: var(--purple-ink);
+  border: 1px solid var(--purple-border);
+  background: var(--purple-tint);
   border-radius: 50%;
   font-size: 12px;
   font-weight: 700;
@@ -36,11 +36,11 @@
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: #72f5a8;
-  box-shadow: 0 0 12px #72f5a8;
+  background: var(--online);
+  box-shadow: 0 0 12px var(--online);
 }
 .kicker {
-  color: #b8b5c1;
+  color: var(--muted);
   font-size: 10px;
   font-weight: 700;
   letter-spacing: 0.2em;

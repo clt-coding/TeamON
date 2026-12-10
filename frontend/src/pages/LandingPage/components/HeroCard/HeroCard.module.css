@@ -3,24 +3,25 @@
   right: 9vw;
   bottom: 17vh;
   width: clamp(260px, 21vw, 330px);
-  background: rgba(12, 12, 16, 0.9);
   border: 1px solid rgba(255, 255, 255, 0.16);
-  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.45);
   backdrop-filter: blur(15px);
+  background: var(--hero-card-bg);
+  border-color: var(--hero-card-border);
+  box-shadow: var(--shadow-card);
 }
 .top {
   display: flex;
   align-items: center;
   gap: 8px;
   padding: 12px 14px;
-  color: #97949e;
+  color: var(--muted);
   font-size: 8px;
   font-weight: 700;
   letter-spacing: 0.12em;
 }
 .top span:last-child {
   margin-left: auto;
-  color: #5e5b68;
+  color: var(--muted-dim);
 }
 .card > img {
   width: 100%;
@@ -41,12 +42,12 @@
   font-size: 18px;
 }
 .card h3 span {
-  color: #797681;
+  color: var(--muted-dim);
   font-weight: 400;
 }
 .card p {
   margin: 0;
-  color: #898692;
+  color: var(--muted);
   font-size: 10px;
 }
 

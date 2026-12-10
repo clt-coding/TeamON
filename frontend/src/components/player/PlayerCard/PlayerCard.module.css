@@ -67,8 +67,8 @@
   background: var(--muted);
 }
 .dot.online {
-  background: #6bec9e;
-  box-shadow: 0 0 7px #6bec9e;
+  background: var(--online);
+  box-shadow: 0 0 7px var(--online);
 }
 
 .name {
