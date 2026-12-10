@@ -1,8 +1,6 @@
 import type { Player } from "../types";
 
-const img = (id: string) =>
-  `https://images.unsplash.com/photo-${id}?auto=format&fit=crop&w=600&q=85`;
-
+/** Test fixture: varied players for the filter, card and form tests. */
 export const players: Player[] = [
   {
     id: 1,
@@ -17,7 +15,7 @@ export const players: Player[] = [
     title: "Szukam osoby do grania wieczorkami :)",
     description:
       "Szukam komunikatywnej, pozytywnej osoby do wspólnej gry po pracy. Gram głównie wieczorami, zależy mi na dobrej atmosferze i regularnym duo — bez tiltowania.",
-    image: img("1788547911177-b61252d13fbc"),
+    image: "/avatar-placeholder.svg",
     online: true,
     yearsPlaying: 5,
     voiceChat: "Discord",
@@ -39,7 +37,7 @@ export const players: Player[] = [
     title: "Duo do rankeda, bez presji",
     description:
       "Jungler szukający duo do rankedów. Gram głównie w weekendy, nastawiony na naukę i wspólny progres.",
-    image: img("1560419015-7c427e8ae5ba"),
+    image: "/avatar-placeholder.svg",
     online: true,
     yearsPlaying: 6,
     voiceChat: "Discord",
@@ -61,7 +59,7 @@ export const players: Player[] = [
     title: "Mid szuka spokojnej ekipy",
     description:
       "Mid laner looking for a calm team for flex queue. English or German on voice.",
-    image: img("1610041321461-37a7d578ebad"),
+    image: "/avatar-placeholder.svg",
     online: false,
     yearsPlaying: 3,
     voiceChat: "Discord",
@@ -83,7 +81,7 @@ export const players: Player[] = [
     title: "ADC szuka supporta na dłużej",
     description:
       "ADC szuka stałego supporta. Najlepiej ktoś, kto gra engage i lubi agresywną fazę linii.",
-    image: img("1610041321420-a596dd14ebc9"),
+    image: "/avatar-placeholder.svg",
     online: true,
     yearsPlaying: 4,
     voiceChat: "Discord",
@@ -105,7 +103,7 @@ export const players: Player[] = [
     title: "Team na weekendowe turnieje",
     description:
       "Looking for a team for weekend amateur tournaments. Experienced toplaner, shotcaller.",
-    image: img("1627087821362-e8a050fa4ae6"),
+    image: "/avatar-placeholder.svg",
     online: false,
     yearsPlaying: 8,
     voiceChat: "Discord",
@@ -126,7 +124,7 @@ export const players: Player[] = [
     rank: "Emerald I",
     title: "Szukam duetu do climbu",
     description: "Midlanerka szuka junglera do climbu na Diamenta.",
-    image: img("1722253504625-35ae6e0bf80d"),
+    image: "/avatar-placeholder.svg",
     online: true,
     yearsPlaying: 5,
     voiceChat: "Discord",
@@ -148,7 +146,7 @@ export const players: Player[] = [
     title: "Competitive team LF jungler",
     description:
       "Our competitive team is looking for a jungler for scrims and tournaments.",
-    image: img("1717828103082-f8bed0e8c1c1"),
+    image: "/avatar-placeholder.svg",
     online: true,
     yearsPlaying: 9,
     voiceChat: "Discord",
@@ -169,7 +167,7 @@ export const players: Player[] = [
     rank: "Gold II",
     title: "Chillowe normale i flexy",
     description: "Looking for people to play chill normals and flex.",
-    image: img("1723721247425-fffc7dd06aaa"),
+    image: "/avatar-placeholder.svg",
     online: false,
     yearsPlaying: 2,
     voiceChat: "Brak",
@@ -190,7 +188,7 @@ export const players: Player[] = [
     rank: "Platinum I",
     title: "Toplaner do pełnego składu",
     description: "Toplaner szuka drużyny do pełnego składu na turnieje.",
-    image: img("1685173843836-eda4566d3323"),
+    image: "/avatar-placeholder.svg",
     online: true,
     yearsPlaying: 4,
     voiceChat: "Discord",
@@ -213,7 +211,7 @@ export const players: Player[] = [
     title: "Dopiero zaczynam, szukam cierpliwej ekipy",
     description:
       "Gram od niedawna i chcę się nauczyć podstaw. Szukam spokojnych osób do normali i ARAM-ów, bez czatu głosowego.",
-    image: img("1610041321420-a596dd14ebc9"),
+    image: "/avatar-placeholder.svg",
     online: true,
     yearsPlaying: 1,
     voiceChat: "Brak",
@@ -235,7 +233,7 @@ export const players: Player[] = [
     title: "Support looking for a relaxed duo",
     description:
       "Enchanter support looking for a relaxed ADC for evening games. German or English on Discord.",
-    image: img("1722253504625-35ae6e0bf80d"),
+    image: "/avatar-placeholder.svg",
     online: false,
     yearsPlaying: 2,
     voiceChat: "Discord",
@@ -257,7 +255,7 @@ export const players: Player[] = [
     title: "Midlaner chce wyjść z silvera",
     description:
       "Szukam duo, które pomoże mi wbić golda. Gram codziennie po 18, mam TeamSpeaka.",
-    image: img("1610041321461-37a7d578ebad"),
+    image: "/avatar-placeholder.svg",
     online: true,
     yearsPlaying: 3,
     voiceChat: "TeamSpeak",
@@ -279,7 +277,7 @@ export const players: Player[] = [
     title: "High elo jungler, text comms only",
     description:
       "Grandmaster jungler looking for a serious flex team. I prefer pings and text over voice chat.",
-    image: img("1627087821362-e8a050fa4ae6"),
+    image: "/avatar-placeholder.svg",
     online: true,
     yearsPlaying: 8,
     voiceChat: "Brak",
@@ -301,7 +299,7 @@ export const players: Player[] = [
     title: "Challenger ADC looking for a support",
     description:
       "Challenger ADC looking for a dedicated support for climbing and scrims. Discord required.",
-    image: img("1717828103082-f8bed0e8c1c1"),
+    image: "/avatar-placeholder.svg",
     online: false,
     yearsPlaying: 9,
     voiceChat: "Discord",
@@ -311,9 +309,3 @@ export const players: Player[] = [
     games: [{ name: "League of Legends", rank: "Challenger", hoursPlayed: 9800 }],
   },
 ];
-
-/** Mock "logged in" user until real auth exists. */
-export const currentUser = players[0];
-
-export const findPlayerByUsername = (username: string) =>
-  players.find((p) => p.username.toLowerCase() === username.toLowerCase());

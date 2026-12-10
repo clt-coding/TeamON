@@ -20,7 +20,7 @@ export type Game = {
 
 export type Player = {
   id: number;
-  /** The API listing id; only on listings loaded from the API (mock players have none). */
+  /** The API listing id; only on listings loaded from the API. */
   listingId?: string;
   username: string;
   age: number;

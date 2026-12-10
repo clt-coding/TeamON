@@ -3,12 +3,9 @@ import { Button } from "../../components/ui/Button";
 import { Icon } from "../../components/ui/Icon";
 import { LanguageToggle } from "../../components/ui/LanguageToggle";
 import { Logo } from "../../components/ui/Logo";
-import { players } from "../../data/players.mock";
 import { useTranslation } from "../../i18n";
 import { ROUTES } from "../../routes";
 import { cx } from "../../utils/cx";
-import { HeroCard } from "./components/HeroCard";
-import { SocialProof } from "./components/SocialProof";
 import styles from "./LandingPage.module.css";
 
 export function LandingPage() {
@@ -48,10 +45,7 @@ export function LandingPage() {
               {t("landing.getStarted")} <Icon name="arrow" size={18} />
             </Button>
           </div>
-          <SocialProof avatars={players.slice(1, 4)} count="4 800+" />
         </div>
-
-        <HeroCard player={players[0]} />
 
         <div className={styles.caption}>
           <span>02</span>

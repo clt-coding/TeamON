@@ -6,7 +6,6 @@ import { PlayerCard } from "../../components/player/PlayerCard";
 import { Icon } from "../../components/ui/Icon";
 import { useAuth } from "../../context/AuthContext";
 import { DEFAULT_FILTERS, type Filters } from "../../data/filters";
-import { players } from "../../data/players.mock";
 import { useTranslation } from "../../i18n";
 import { listListings } from "../../lib/api";
 import { useListingPlayers } from "../../lib/listings";
@@ -38,16 +37,13 @@ export function DashboardPage() {
   const [search, setSearch] = useState("");
   const [selected, setSelected] = useState<Player | null>(null);
 
-  // Real listings first, then the mock players until the API has enough of them.
-  const apiPlayers = useListingPlayers(
+  const players = useListingPlayers(
     (signal) => listListings({ type: "DUO", limit: 50 }, signal),
     Boolean(user?.registrationComplete),
   );
-  const allPlayers = useMemo(() => [...apiPlayers, ...players], [apiPlayers]);
-
   const isTournament = searchType === "tournament";
   const filteredPlayers = useFilteredPlayers(
-    isTournament ? NO_PLAYERS : allPlayers,
+    isTournament ? NO_PLAYERS : players,
     filters,
     search,
   );

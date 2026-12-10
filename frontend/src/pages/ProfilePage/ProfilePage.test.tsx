@@ -2,7 +2,6 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Route, Routes } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { players } from "../../data/players.mock";
 import { renderWithProviders } from "../../test/renderWithProviders";
 import { API_URL } from "../../lib/api";
 import { jsonResponse } from "../../lib/api/testUtils";
@@ -30,25 +29,25 @@ async function renderMyProfile() {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("ProfilePage", () => {
-  it("shows another player's profile: about me, League of Legends, listings", () => {
-    const player = players[1]; // Vexon: 24, PL, Jungle, Emerald II, Discord
-    renderAt(`/profile/${player.username}`);
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(player.username);
+  it("shows another player's profile: about me, League of Legends, listings", async () => {
+    mockApi({
+      "GET /api/v1/players/zoria": () =>
+        jsonResponse(200, { profile: { ...testProfile, userId: "u2", username: "zoria", positions: ["JUNGLE"] } }),
+    });
+    renderAt("/profile/zoria", { signedIn: true });
+    expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent(/^zoria$/);
 
     const about = screen.getByRole("region", { name: "O mnie" });
-    expect(within(about).getByText("24")).toBeInTheDocument();
+    expect(within(about).getByText("21")).toBeInTheDocument();
     expect(within(about).getByText(/Polska/)).toBeInTheDocument();
     expect(within(about).getByText("Polski, Angielski")).toBeInTheDocument();
-    expect(within(about).getByText(player.bio)).toBeInTheDocument();
-    for (const interest of player.interests) {
-      expect(within(about).getByText(interest)).toBeInTheDocument();
-    }
+    expect(within(about).getByText("Toplanerka z Gdańska.")).toBeInTheDocument();
+    expect(within(about).getByText("Muzyka")).toBeInTheDocument();
     expect(within(about).getByText("League of Legends")).toBeInTheDocument();
-    expect(within(about).queryByText(/3100/)).not.toBeInTheDocument();
 
     const lol = screen.getByRole("region", { name: "League of Legends" });
     expect(within(lol).getByText("Jungle")).toBeInTheDocument();
-    expect(within(lol).getByText("Emerald II")).toBeInTheDocument();
+    expect(within(lol).getByText("Gold II")).toBeInTheDocument();
     expect(within(lol).getByText("Tak")).toBeInTheDocument();
 
     expect(screen.getByRole("heading", { name: "Otwarte ogłoszenia" })).toBeInTheDocument();
@@ -60,13 +59,12 @@ describe("ProfilePage", () => {
     expect(screen.getByText("Auth route")).toBeInTheDocument();
   });
 
-  it("shows the signed-in player's real profile, not the mock", async () => {
+  it("shows the signed-in player's profile", async () => {
     await renderMyProfile();
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(/^kasia_top$/);
     expect(screen.getByText("Toplanerka z Gdańska.")).toBeInTheDocument();
     expect(within(screen.getByRole("region", { name: "League of Legends" })).getByText("Gold II")).toBeInTheDocument();
     expect(screen.getByText("MÓJ PROFIL")).toBeInTheDocument();
-    expect(screen.queryByText("Nyxie")).not.toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Twoje ogłoszenia" })).toBeInTheDocument();
     expect(screen.getByText("Nie masz jeszcze żadnych ogłoszeń.")).toBeInTheDocument();
   });
@@ -104,11 +102,10 @@ describe("ProfilePage", () => {
     expect(fetch.mock.calls.some(([url]) => String(url) === `${API_URL}/api/v1/players/zoria`)).toBe(true);
   });
 
-  it("falls back to the mock player when the API has no such profile", async () => {
+  it("shows not found when the API has no such player", async () => {
     mockApi();
-    renderAt("/profile/Vexon", { signedIn: true });
-    expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent("Vexon");
-    expect(screen.queryByRole("button", { name: /Edytuj profil/ })).not.toBeInTheDocument();
+    renderAt("/profile/nobody", { signedIn: true });
+    expect(await screen.findByText("Nie znaleziono strony")).toBeInTheDocument();
   });
 
   it("saves edits to the API and shows them right away", async () => {
@@ -201,19 +198,23 @@ describe("ProfilePage", () => {
     expect(screen.getByText("Podaj wiek od 13 do 100 lat")).toBeInTheDocument();
   });
 
-  it("shows not found for an unknown user", () => {
-    renderAt("/profile/nobody");
-    expect(screen.getByText("Nie znaleziono strony")).toBeInTheDocument();
+  it("sends a signed-out visitor of another player's profile to sign in", () => {
+    renderAt("/profile/zoria");
+    expect(screen.getByText("Auth route")).toBeInTheDocument();
   });
 
   it("opens the listing detail from open listings", async () => {
-    renderAt("/profile/Vexon");
-    await userEvent.click(screen.getByRole("button", { name: /Zdjęcie profilowe Vexon/ }));
+    mockApi({
+      "GET /api/v1/me/listings": () => jsonResponse(200, { listings: [testListing], nextCursor: null }),
+    });
+    renderAt("/profile/me", { signedIn: true });
+    await screen.findByRole("heading", { name: testListing.title });
+    await userEvent.click(screen.getByRole("button", { name: /Zdjęcie profilowe kasia_top/ }));
     expect(screen.getByRole("dialog")).toBeInTheDocument();
   });
 
   it("goes back to the dashboard", async () => {
-    renderAt("/profile/Vexon");
+    await renderMyProfile();
     await userEvent.click(screen.getByRole("button", { name: /WRÓĆ DO OGŁOSZEŃ/ }));
     expect(screen.getByText("Dashboard route")).toBeInTheDocument();
   });
