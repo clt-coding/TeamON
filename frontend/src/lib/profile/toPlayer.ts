@@ -2,8 +2,16 @@
 // Player shape (title case, "Gold II"), and the edit form's values back to
 // the API's ProfileInput.
 import { NO_VOICE_CHAT } from "../../data/voiceChat";
-import type { LolPosition, LolRank, ProfileInput, PublicPlayerProfile, VoiceChatPref } from "../api";
-import type { Player, Position } from "../../types";
+import type {
+  GameMode as ApiGameMode,
+  Listing,
+  LolPosition,
+  LolRank,
+  ProfileInput,
+  PublicPlayerProfile,
+  VoiceChatPref,
+} from "../api";
+import type { GameMode, Player, Position } from "../../types";
 
 /** Shown when the player has no photo yet. */
 export const PLACEHOLDER_AVATAR = "/avatar-placeholder.svg";
@@ -17,6 +25,20 @@ const title = (value: string) => value.charAt(0) + value.slice(1).toLowerCase();
 
 export const positionFromApi = (position: LolPosition) => title(position) as Position;
 export const positionToApi = (position: Position) => position.toUpperCase() as LolPosition;
+
+const GAME_MODE_LABELS: Record<ApiGameMode, GameMode> = {
+  SOLO_DUO: "Solo/Duo",
+  FLEX: "Flex",
+  RANKED_5V5: "5v5 ranked",
+  DRAFT: "Draft",
+  ARAM: "ARAM",
+  ARENA: "Arena",
+  CLASSIC: "Classic",
+};
+
+export const gameModeFromApi = (mode: ApiGameMode) => GAME_MODE_LABELS[mode];
+export const gameModeToApi = (mode: GameMode) =>
+  (Object.keys(GAME_MODE_LABELS) as ApiGameMode[]).find((key) => GAME_MODE_LABELS[key] === mode)!;
 
 /** ("GOLD", 2) -> "Gold II", ("MASTER", null) -> "Master", null -> "Unranked". */
 export function formatRank(rank: LolRank | null, division: number | null): string {
@@ -66,12 +88,30 @@ export function toPlayer(
     description: "",
     image: profile?.avatarUrl ?? PLACEHOLDER_AVATAR,
     online: true,
+    // 0 = not given: the card and the listing details then leave it out.
     yearsPlaying: profile?.yearsPlaying ?? 0,
     voiceChat: voiceChatFromApi(profile?.voiceChat ?? "ANY"),
     favouriteChampions: profile?.favoriteChampions ?? [],
     bio: profile?.bio ?? "",
     interests: profile?.interests ?? [],
     games: [{ name: "League of Legends", rank, hoursPlayed: 0 }],
+  };
+}
+
+/**
+ * An API listing as a UI Player: the author's profile with the listing's
+ * headline, description, game modes and date. `id` must be unique among the
+ * shown cards and must not clash with the mock players' positive ids.
+ */
+export function listingToPlayer(listing: Listing, id: number): Player {
+  return {
+    ...toPlayer(listing.author),
+    id,
+    listingId: listing.id,
+    title: listing.title,
+    description: listing.description,
+    gameModes: listing.gameModes.map(gameModeFromApi),
+    postedAt: listing.createdAt,
   };
 }
 
@@ -82,10 +122,12 @@ export type AvatarChange = { type: "keep" } | { type: "upload"; file: File } | {
 export type ProfileEdits = Pick<
   ProfileInput,
   "age" | "countryCode" | "bio" | "languages" | "positions" | "rank" | "rankDivision"
-> & {
-  /** Yes / no; see mergeProfileEdits for how it maps to VoiceChatPref. */
-  voiceChat: boolean;
-};
+> &
+  // Set by the new listing form; the profile edit form keeps the saved values.
+  Partial<Pick<ProfileInput, "yearsPlaying" | "favoriteChampions">> & {
+    /** Yes / no; see mergeProfileEdits for how it maps to VoiceChatPref. */
+    voiceChat: boolean;
+  };
 
 /**
  * The whole ProfileInput to save: `base` (the saved profile, so fields the

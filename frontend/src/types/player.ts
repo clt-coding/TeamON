@@ -20,6 +20,8 @@ export type Game = {
 
 export type Player = {
   id: number;
+  /** The API listing id; only on listings loaded from the API (mock players have none). */
+  listingId?: string;
   username: string;
   age: number;
   /** ISO country code ("PL", "DE"…); the name is shown in the UI language via countryName(). */

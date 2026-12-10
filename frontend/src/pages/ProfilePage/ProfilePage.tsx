@@ -10,6 +10,8 @@ import { rankEmblem } from "../../data/ranks";
 import { languageName } from "../../data/spokenLanguages";
 import { hasVoiceChat } from "../../data/voiceChat";
 import { countryName, useTranslation } from "../../i18n";
+import { listMyListings } from "../../lib/api";
+import { useListingPlayers } from "../../lib/listings";
 import { ROUTES } from "../../routes";
 import type { Player } from "../../types";
 import { NotFoundPage } from "../NotFoundPage";
@@ -38,6 +40,10 @@ export function ProfilePage() {
   // dashboard's mock players stay as a fallback until it lists real ones.
   const canAskApi = Boolean(user?.registrationComplete) && !isMe && !isOwnProfile;
   const other = usePlayerProfile(username, canAskApi);
+  const myListings = useListingPlayers(
+    (signal) => listMyListings({ status: ["ACTIVE"] }, signal),
+    isOwnProfile,
+  );
 
   if (isMe && authStatus === "signedOut") return <Navigate to={ROUTES.auth} replace />;
 
@@ -154,7 +160,7 @@ export function ProfilePage() {
 
       <OpenListings
         title={isOwnProfile ? t("profile.myListings") : t("openListings.title")}
-        listings={player.title ? [player] : []}
+        listings={isOwnProfile ? myListings : player.title ? [player] : []}
         emptyText={isOwnProfile ? t("profile.noListings") : t("profile.noListingsOther")}
         onOpen={setSelected}
       />

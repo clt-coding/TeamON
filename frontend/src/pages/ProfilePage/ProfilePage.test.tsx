@@ -6,7 +6,7 @@ import { players } from "../../data/players.mock";
 import { renderWithProviders } from "../../test/renderWithProviders";
 import { API_URL } from "../../lib/api";
 import { jsonResponse } from "../../lib/api/testUtils";
-import { mockApi, mockSession, testProfile } from "../../test/session";
+import { mockApi, mockSession, testListing, testProfile } from "../../test/session";
 import { ProfilePage } from "./ProfilePage";
 
 function renderAt(path: string, { signedIn = false } = {}) {
@@ -69,6 +69,17 @@ describe("ProfilePage", () => {
     expect(screen.queryByText("Nyxie")).not.toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Twoje ogłoszenia" })).toBeInTheDocument();
     expect(screen.getByText("Nie masz jeszcze żadnych ogłoszeń.")).toBeInTheDocument();
+  });
+
+  it("lists my own active listings from the API", async () => {
+    const fetch = mockApi({
+      "GET /api/v1/me/listings": () => jsonResponse(200, { listings: [testListing], nextCursor: null }),
+    });
+    renderAt("/profile/me", { signedIn: true });
+    expect(await screen.findByRole("heading", { name: testListing.title })).toBeInTheDocument();
+    expect(screen.getByText(testListing.description)).toBeInTheDocument();
+    expect(screen.queryByText("Nie masz jeszcze żadnych ogłoszeń.")).not.toBeInTheDocument();
+    expect(fetch.mock.calls.some(([url]) => String(url) === `${API_URL}/api/v1/me/listings?status=ACTIVE`)).toBe(true);
   });
 
   it("shows the edit button only on my own profile", async () => {

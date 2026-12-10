@@ -1,6 +1,6 @@
 import { render } from "@testing-library/react";
 import type { ReactElement } from "react";
-import { MemoryRouter } from "react-router";
+import { MemoryRouter, type InitialEntry } from "react-router";
 import { AppProvider } from "../context/AppContext";
 import { AuthProvider } from "../context/AuthContext";
 import { MyProfileProvider } from "../context/MyProfileContext";
@@ -14,7 +14,8 @@ export function renderWithProviders(
     theme = "dark",
     restoreSession = false,
   }: {
-    initialEntries?: string[];
+    /** Paths, or { pathname, state } for router state. */
+    initialEntries?: InitialEntry[];
     language?: Language;
     theme?: Theme;
     restoreSession?: boolean;

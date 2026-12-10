@@ -17,4 +17,5 @@ describe("ListingsHeader", () => {
     fireEvent.change(screen.getByRole("textbox"), { target: { value: "mid" } });
     expect(onSearchChange).toHaveBeenCalledWith("mid");
   });
+
 });

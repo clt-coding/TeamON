@@ -27,7 +27,7 @@ export function OpenListings({ title, listings, emptyText, onOpen }: OpenListing
       </div>
       {listings.length === 0 && emptyText && <p className={styles.empty}>{emptyText}</p>}
       {listings.map((listing) => (
-        <div key={listing.id} className={styles.listing}>
+        <div key={listing.listingId ?? listing.id} className={styles.listing}>
           <PlayerCard player={listing} onOpen={onOpen} className={styles.card} />
           <div className={styles.copy}>
             <span>

@@ -1,4 +1,4 @@
-import type { PlayerProfile, User } from "../lib/api";
+import type { Listing, PlayerProfile, User } from "../lib/api";
 import { vi } from "vitest";
 import { jsonResponse, mockFetch } from "../lib/api/testUtils";
 
@@ -70,3 +70,24 @@ export function mockApi(routes: Record<string, Handler> = {}, profile: PlayerPro
   vi.stubGlobal("fetch", fn);
   return fn;
 }
+
+/** An active listing by testProfile's player. */
+export const testListing: Listing = {
+  id: "11111111-2222-3333-4444-555555555555",
+  type: "DUO",
+  title: "Szukam duo na wieczór",
+  description: "Gram toplane, szukam junglera.",
+  roles: ["TOP"],
+  slots: 1,
+  gameModes: ["SOLO_DUO"],
+  minRank: null,
+  maxRank: null,
+  languages: ["PL"],
+  commitment: "ONE_DAY",
+  voiceRequired: true,
+  status: "ACTIVE",
+  closedAt: null,
+  createdAt: "2026-12-10T10:00:00Z",
+  updatedAt: "2026-12-10T10:00:00Z",
+  author: testProfile,
+};

@@ -70,11 +70,13 @@ export function ListingDetailModal({ player, onClose }: ListingDetailModalProps)
           <h2>“{player.title}”</h2>
           <p>{player.description}</p>
           <div className={styles.statGrid}>
-            <div>
-              <Icon name="clock" />
-              <span>{t("modal.experience")}</span>
-              <strong>{t("modal.years", { count: player.yearsPlaying })}</strong>
-            </div>
+            {player.yearsPlaying > 0 && (
+              <div>
+                <Icon name="clock" />
+                <span>{t("modal.experience")}</span>
+                <strong>{t("modal.years", { count: player.yearsPlaying })}</strong>
+              </div>
+            )}
             <div>
               <span className={styles.rankGem}>◆</span>
               <span>{t("modal.currentRank")}</span>
@@ -86,6 +88,16 @@ export function ListingDetailModal({ player, onClose }: ListingDetailModalProps)
               <strong>{player.voiceChat}</strong>
             </div>
           </div>
+          {player.gameModes.length > 0 && (
+            <div className={styles.gameModes}>
+              <span>{t("modal.gameModes")}</span>
+              <ul aria-label={t("card.gameModes")}>
+                {player.gameModes.map((mode) => (
+                  <li key={mode}>{mode}</li>
+                ))}
+              </ul>
+            </div>
+          )}
           <div className={styles.champions}>
             <span>{t("modal.favouriteChampions")}</span>
             {player.favouriteChampions.map((champion) => (

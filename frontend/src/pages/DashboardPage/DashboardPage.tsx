@@ -1,11 +1,15 @@
 import { useMemo, useState } from "react";
+import { useLocation, useNavigate } from "react-router";
 import { Sidebar, type SearchType } from "../../components/layout/Sidebar";
 import { ListingDetailModal } from "../../components/player/ListingDetailModal";
 import { PlayerCard } from "../../components/player/PlayerCard";
 import { Icon } from "../../components/ui/Icon";
+import { useAuth } from "../../context/AuthContext";
 import { DEFAULT_FILTERS, type Filters } from "../../data/filters";
 import { players } from "../../data/players.mock";
 import { useTranslation } from "../../i18n";
+import { listListings } from "../../lib/api";
+import { useListingPlayers } from "../../lib/listings";
 import type { Player } from "../../types";
 import { EmptyState } from "./components/EmptyState";
 import { ListingsHeader } from "./components/ListingsHeader";
@@ -16,8 +20,17 @@ import styles from "./DashboardPage.module.css";
 /** No tournament listings exist yet; the tournament search mode task will add them. */
 const NO_PLAYERS: Player[] = [];
 
+/** Router state of the new listing page after publishing. */
+export type DashboardLocationState = { published?: boolean } | null;
+
 export function DashboardPage() {
   const { t } = useTranslation();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const { user } = useAuth();
+  const [published, setPublished] = useState(
+    () => (location.state as DashboardLocationState)?.published === true,
+  );
   const [collapsed, setCollapsed] = useState(false);
   const [searchType, setSearchType] = useState<SearchType>("player");
   const [filters, setFilters] = useState<Filters>(DEFAULT_FILTERS);
@@ -25,9 +38,16 @@ export function DashboardPage() {
   const [search, setSearch] = useState("");
   const [selected, setSelected] = useState<Player | null>(null);
 
+  // Real listings first, then the mock players until the API has enough of them.
+  const apiPlayers = useListingPlayers(
+    (signal) => listListings({ type: "DUO", limit: 50 }, signal),
+    Boolean(user?.registrationComplete),
+  );
+  const allPlayers = useMemo(() => [...apiPlayers, ...players], [apiPlayers]);
+
   const isTournament = searchType === "tournament";
   const filteredPlayers = useFilteredPlayers(
-    isTournament ? NO_PLAYERS : players,
+    isTournament ? NO_PLAYERS : allPlayers,
     filters,
     search,
   );
@@ -48,6 +68,22 @@ export function DashboardPage() {
       />
       <main className={styles.listings}>
         <ListingsHeader search={search} onSearchChange={setSearch} />
+        {published && (
+          <div className={styles.flash} role="status">
+            <span>{t("newListing.published")}</span>
+            <button
+              type="button"
+              aria-label={t("newListing.dismiss")}
+              onClick={() => {
+                setPublished(false);
+                // Forget it, so a reload doesn't show it again.
+                navigate(".", { replace: true, state: null });
+              }}
+            >
+              <Icon name="close" size={14} />
+            </button>
+          </div>
+        )}
         <div className={styles.resultsLine}>
           <span>
             {t(isTournament ? "dashboard.availableTournaments" : "dashboard.availablePlayers", {
@@ -70,7 +106,7 @@ export function DashboardPage() {
           {sortedPlayers.length ? (
             <div className={styles.cardsGrid}>
               {sortedPlayers.map((player) => (
-                <PlayerCard key={player.id} player={player} onOpen={setSelected} />
+                <PlayerCard key={player.listingId ?? player.id} player={player} onOpen={setSelected} />
               ))}
             </div>
           ) : (
