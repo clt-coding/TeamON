@@ -1,0 +1,12 @@
+.online {
+  color: var(--online);
+}
+.idle {
+  color: var(--status-idle);
+}
+.dnd {
+  color: var(--status-dnd);
+}
+.invisible {
+  color: var(--status-offline);
+}

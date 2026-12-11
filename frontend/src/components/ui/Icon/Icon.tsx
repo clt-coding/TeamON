@@ -13,7 +13,10 @@ export type IconName =
   | "globe"
   | "edit"
   | "sun"
-  | "moon";
+  | "moon"
+  | "user"
+  | "settings"
+  | "logout";
 
 const paths: Record<IconName, ReactNode> = {
   search: (
@@ -72,6 +75,27 @@ const paths: Record<IconName, ReactNode> = {
     </>
   ),
   moon: <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79Z" />,
+  user: (
+    <>
+      <circle cx="12" cy="8" r="4" />
+      <path d="M4 21a8 8 0 0 1 16 0" />
+    </>
+  ),
+  settings: (
+    <>
+      <circle cx="12" cy="12" r="3" />
+      <circle cx="12" cy="12" r="6.5" />
+      <path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1" />
+    </>
+  ),
+  logout: (
+    <>
+      <path d="M3 21h18" />
+      <path d="M6 21V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v17" />
+      <path d="M6 3.3 13 5.5V22" />
+      <path d="M10.5 13v.01" />
+    </>
+  ),
 };
 
 export function Icon({ name, size = 20 }: { name: IconName; size?: number }) {

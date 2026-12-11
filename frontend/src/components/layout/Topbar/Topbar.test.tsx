@@ -1,23 +1,39 @@
-import { screen } from "@testing-library/react";
+import { fireEvent, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Route, Routes } from "react-router";
 import { jsonResponse, mockFetch } from "../../../lib/api/testUtils";
 import { renderWithProviders } from "../../../test/renderWithProviders";
-import { testProfile } from "../../../test/session";
+import { STATUS_STORAGE_KEY } from "../../../context/StatusContext";
+import { mockApi, testProfile } from "../../../test/session";
 import { SignIn } from "../../../test/SignIn";
 import { Topbar } from "./Topbar";
 
 afterEach(() => vi.unstubAllGlobals());
 
 function renderSignedIn(language?: "EN") {
-  mockFetch(jsonResponse(200, { profile: testProfile }));
+  const fetch = mockApi({
+    "GET /api/v1/me/profile": () => jsonResponse(200, { profile: testProfile }),
+    "POST /api/v1/auth/logout": () => jsonResponse(204),
+  });
   renderWithProviders(
     <>
       <SignIn />
       <Topbar />
+      <Routes>
+        <Route path="/" element={<p>Home route</p>} />
+        <Route path="/profile/me" element={<p>My profile route</p>} />
+        <Route path="/settings" element={<p>Settings route</p>} />
+      </Routes>
     </>,
     { language },
   );
+  return fetch;
+}
+
+async function openMenu() {
+  const trigger = await screen.findByRole("button", { name: "Menu profilu: kasia_top" });
+  await userEvent.click(trigger);
+  return trigger;
 }
 
 describe("Topbar", () => {
@@ -28,21 +44,170 @@ describe("Topbar", () => {
     ).toBeInTheDocument();
   });
 
-  it("links the profile chip to the signed-in player's profile", async () => {
+  it("shows only the profile picture with a status dot while signed in", async () => {
     renderSignedIn();
-    expect(
-      await screen.findByRole("link", { name: "Mój profil: kasia_top" }),
-    ).toHaveAttribute("href", "/profile/me");
-    expect(screen.getByRole("button", { name: "Wyloguj" })).toBeInTheDocument();
+    const trigger = await screen.findByRole("button", { name: "Menu profilu: kasia_top" });
+    expect(trigger).toHaveAttribute("aria-haspopup", "menu");
+    expect(trigger).toHaveAttribute("aria-expanded", "false");
+    expect(trigger.querySelector("img")).toBeInTheDocument();
+    expect(trigger.querySelector('[title="Dostępny"] [data-status="online"]')).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Wyloguj" })).not.toBeInTheDocument();
+    expect(screen.queryByText("kasia_top")).not.toBeInTheDocument();
+    expect(screen.queryByRole("group", { name: /język/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("group", { name: /motyw/i })).not.toBeInTheDocument();
   });
 
-  it("offers signing in instead of a profile chip while signed out", () => {
+  it("opens a menu with status, Profil, Ustawienia and Wyloguj, each with an icon", async () => {
+    renderSignedIn();
+    const trigger = await openMenu();
+    expect(trigger).toHaveAttribute("aria-expanded", "true");
+    const items = screen.getAllByRole("menuitem");
+    expect(items.map((item) => item.getAttribute("aria-label") ?? item.textContent)).toEqual([
+      "Zmień status: Dostępny",
+      "Profil",
+      "Ustawienia",
+      "Wyloguj",
+    ]);
+    expect(items[0].querySelector('[data-status="online"]')).toBeInTheDocument();
+    expect(items[1].querySelector('[data-icon="user"]')).toBeInTheDocument();
+    expect(items[2].querySelector('[data-icon="settings"]')).toBeInTheDocument();
+    expect(items[3].querySelector('[data-icon="logout"]')).toBeInTheDocument();
+    expect(items[0]).toHaveFocus();
+  });
+
+  it("opens the status sub-menu with the four statuses", async () => {
+    renderSignedIn();
+    await openMenu();
+    await userEvent.click(screen.getByRole("menuitem", { name: "Zmień status: Dostępny" }));
+    const submenu = screen.getByRole("menu", { name: "Status" });
+    const options = within(submenu).getAllByRole("menuitemradio");
+    expect(options.map((option) => option.textContent)).toEqual([
+      "Dostępny",
+      "Zaraz wracam",
+      "Nie przeszkadzaćNie będziesz otrzymywać powiadomień",
+      "NiewidocznyTwój status będzie widniał jako offline",
+    ]);
+    expect(options[0]).toHaveAttribute("aria-checked", "true");
+    expect(options[0]).toHaveFocus();
+    expect(within(submenu).getByRole("separator")).toBeInTheDocument();
+  });
+
+  it("changes the status right away and remembers it", async () => {
+    renderSignedIn();
+    const trigger = await openMenu();
+    await userEvent.click(screen.getByRole("menuitem", { name: /Zmień status/ }));
+    await userEvent.click(screen.getByRole("menuitemradio", { name: /Nie przeszkadzać/ }));
+
+    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+    expect(trigger.querySelector('[data-status="dnd"]')).toBeInTheDocument();
+    expect(trigger.querySelector('[title="Nie przeszkadzać"]')).toBeInTheDocument();
+    expect(localStorage.getItem(STATUS_STORAGE_KEY)).toBe("dnd");
+
+    await userEvent.click(trigger);
+    expect(screen.getByRole("menuitem", { name: "Zmień status: Nie przeszkadzać" })).toBeInTheDocument();
+  });
+
+  it("opens the status sub-menu on hover", async () => {
+    renderSignedIn();
+    await openMenu();
+    const statusItem = screen.getByRole("menuitem", { name: /Zmień status/ });
+    await userEvent.hover(statusItem);
+    expect(screen.getByRole("menu", { name: "Status" })).toBeInTheDocument();
+    expect(statusItem).toHaveAttribute("aria-expanded", "true");
+    await userEvent.unhover(statusItem);
+    expect(screen.queryByRole("menu", { name: "Status" })).not.toBeInTheDocument();
+  });
+
+  it("works the status sub-menu with the keyboard", async () => {
+    renderSignedIn();
+    await openMenu();
+    const statusItem = screen.getByRole("menuitem", { name: /Zmień status/ });
+    expect(statusItem).toHaveFocus();
+
+    await userEvent.keyboard("{ArrowRight}");
+    const options = screen.getAllByRole("menuitemradio");
+    expect(options[0]).toHaveFocus();
+    await userEvent.keyboard("{ArrowDown}");
+    expect(options[1]).toHaveFocus();
+
+    await userEvent.keyboard("{ArrowLeft}");
+    expect(screen.queryByRole("menu", { name: "Status" })).not.toBeInTheDocument();
+    expect(statusItem).toHaveFocus();
+
+    await userEvent.keyboard("{ArrowRight}{ArrowDown}{Enter}");
+    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+    expect(localStorage.getItem(STATUS_STORAGE_KEY)).toBe("idle");
+  });
+
+  it("goes to my profile from the menu and closes it", async () => {
+    renderSignedIn();
+    await openMenu();
+    await userEvent.click(screen.getByRole("menuitem", { name: "Profil" }));
+    expect(screen.getByText("My profile route")).toBeInTheDocument();
+    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+  });
+
+  it("goes to settings from the menu", async () => {
+    renderSignedIn();
+    await openMenu();
+    await userEvent.click(screen.getByRole("menuitem", { name: "Ustawienia" }));
+    expect(screen.getByText("Settings route")).toBeInTheDocument();
+  });
+
+  it("signs out from the menu and goes home", async () => {
+    const fetch = renderSignedIn();
+    await openMenu();
+    await userEvent.click(screen.getByRole("menuitem", { name: "Wyloguj" }));
+    expect(await screen.findByRole("link", { name: "Zaloguj się" })).toBeInTheDocument();
+    expect(screen.getByText("Home route")).toBeInTheDocument();
+    expect(
+      fetch.mock.calls.some(([url]) => String(url).endsWith("/api/v1/auth/logout")),
+    ).toBe(true);
+  });
+
+  it("closes on Escape and returns focus to the picture", async () => {
+    renderSignedIn();
+    const trigger = await openMenu();
+    await userEvent.keyboard("{Escape}");
+    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+    expect(trigger).toHaveFocus();
+  });
+
+  it("closes on a click outside", async () => {
+    renderSignedIn();
+    await openMenu();
+    fireEvent.mouseDown(document.body);
+    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+  });
+
+  it("moves between items with the arrow keys", async () => {
+    renderSignedIn();
+    await openMenu();
+    const [status, profile, settings, logout] = screen.getAllByRole("menuitem");
+    await userEvent.keyboard("{ArrowDown}");
+    expect(profile).toHaveFocus();
+    await userEvent.keyboard("{ArrowDown}");
+    expect(settings).toHaveFocus();
+    await userEvent.keyboard("{ArrowDown}");
+    expect(logout).toHaveFocus();
+    await userEvent.keyboard("{ArrowDown}");
+    expect(status).toHaveFocus();
+    await userEvent.keyboard("{ArrowUp}");
+    expect(logout).toHaveFocus();
+    await userEvent.keyboard("{Home}{ArrowDown}");
+    expect(profile).toHaveFocus();
+    await userEvent.keyboard("{Enter}");
+    expect(screen.getByText("My profile route")).toBeInTheDocument();
+  });
+
+  it("offers signing in instead of the profile menu while signed out", () => {
     renderWithProviders(<Topbar />);
     expect(screen.getByRole("link", { name: "Zaloguj się" })).toHaveAttribute("href", "/auth");
-    expect(screen.queryByRole("link", { name: /Mój profil/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Menu profilu/ })).not.toBeInTheDocument();
   });
 
   it("opens the new listing form", async () => {
+    mockFetch();
     renderWithProviders(
       <>
         <Topbar />
@@ -56,12 +221,10 @@ describe("Topbar", () => {
     expect(screen.getByText("New listing route")).toBeInTheDocument();
   });
 
-  it("puts the new listing button between the language switch and the profile chip", async () => {
+  it("puts the new listing button before the profile menu", async () => {
     renderSignedIn("EN");
-    const chip = await screen.findByRole("link", { name: /My profile/ });
+    const trigger = await screen.findByRole("button", { name: "Profile menu: kasia_top" });
     const button = screen.getByRole("button", { name: "New listing" });
-    const languages = screen.getByRole("group", { name: /language/i });
-    expect(languages.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(button.compareDocumentPosition(chip) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(button.compareDocumentPosition(trigger) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 });

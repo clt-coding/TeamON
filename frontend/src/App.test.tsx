@@ -9,14 +9,24 @@ import { mockApi, testListing, testProfile } from "./test/session";
 const zoria = { ...testProfile, userId: "u2", username: "zoria" };
 
 /** Signed in, with one dashboard listing by zoria. */
-async function renderSignedInDashboard() {
+async function renderSignedInDashboard(language?: "EN") {
   mockApi({
     "GET /api/v1/listings": () =>
       jsonResponse(200, { listings: [{ ...testListing, author: zoria }], nextCursor: null }),
     "GET /api/v1/players/zoria": () => jsonResponse(200, { profile: zoria }),
   });
-  renderWithProviders(<App />, { initialEntries: ["/dashboard"], restoreSession: true });
+  renderWithProviders(<App />, {
+    initialEntries: ["/dashboard"],
+    restoreSession: true,
+    language,
+  });
   await screen.findByText(testListing.title);
+}
+
+/** Opens the profile drop-down and picks `item`. */
+async function pickFromProfileMenu(item: RegExp | string) {
+  await userEvent.click(await screen.findByRole("button", { name: /Menu profilu|Profile menu/ }));
+  await userEvent.click(screen.getByRole("menuitem", { name: item }));
 }
 
 afterEach(() => vi.unstubAllGlobals());
@@ -38,7 +48,7 @@ describe("App routing", () => {
     expect(screen.getByRole("heading", { name: "Dołącz do TeamON" })).toBeInTheDocument();
   });
 
-  it("opens the signed-in player's own profile from the topbar chip", async () => {
+  it("opens the signed-in player's own profile from the profile menu", async () => {
     mockFetch(jsonResponse(200, { profile: testProfile }));
     renderWithProviders(
       <>
@@ -47,7 +57,7 @@ describe("App routing", () => {
       </>,
       { initialEntries: ["/dashboard"] },
     );
-    await userEvent.click(await screen.findByRole("link", { name: "Mój profil: kasia_top" }));
+    await pickFromProfileMenu("Profil");
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("kasia_top");
     expect(screen.getByRole("button", { name: /Edytuj profil/ })).toBeInTheDocument();
   });
@@ -75,27 +85,27 @@ describe("App routing", () => {
 });
 
 describe("App language switch", () => {
-  it("switches the dashboard text and aria-labels to English", async () => {
+  it("switches the app to English from the settings page", async () => {
     await renderSignedInDashboard();
     expect(screen.getByRole("heading", { name: "Czego szukasz?" })).toBeInTheDocument();
 
+    await pickFromProfileMenu("Ustawienia");
     await userEvent.click(screen.getByRole("button", { name: "EN" }));
 
-    expect(screen.getByRole("heading", { name: "What are you looking for?" })).toBeInTheDocument();
-    expect(screen.queryByRole("heading", { name: "Czego szukasz?" })).not.toBeInTheDocument();
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Find your team.");
-    expect(screen.getByRole("button", { name: "Clear filters" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Collapse filters" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: "Settings" })).toBeInTheDocument();
     expect(screen.getByRole("group", { name: "Choose language" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "My profile: kasia_top" })).toBeInTheDocument();
-    expect(screen.getByPlaceholderText("Search player...")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "New listing" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Profile menu: kasia_top" })).toBeInTheDocument();
   });
 
-  it("shows the listing modal in English", async () => {
-    await renderSignedInDashboard();
-    await userEvent.click(screen.getByRole("button", { name: "EN" }));
-    await userEvent.click(screen.getByRole("button", { name: /Profile photo of zoria/ }));
+  it("shows the dashboard and listing modal in English", async () => {
+    await renderSignedInDashboard("EN");
+    expect(screen.getByRole("heading", { name: "What are you looking for?" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Find your team.");
+    expect(screen.getByRole("button", { name: "Clear filters" })).toBeInTheDocument();
+    expect(screen.getByPlaceholderText("Search player...")).toBeInTheDocument();
 
+    await userEvent.click(screen.getByRole("button", { name: /Profile photo of zoria/ }));
     const dialog = screen.getByRole("dialog", { name: "Listing details" });
     expect(within(dialog).getByRole("button", { name: "View profile" })).toBeInTheDocument();
     expect(within(dialog).getByRole("button", { name: "Close" })).toBeInTheDocument();
@@ -113,20 +123,20 @@ describe("App language switch", () => {
 
 
 describe("App theme switch", () => {
-  it("toggles between dark and light theme across pages", async () => {
+  it("changes the theme on the settings page and keeps it across pages", async () => {
     await renderSignedInDashboard();
     expect(document.documentElement.dataset.theme).toBe("dark");
 
-    await userEvent.click(screen.getByRole("button", { name: "Jasny motyw" }));
+    await pickFromProfileMenu("Ustawienia");
+    await userEvent.click(screen.getByRole("radio", { name: "Jasny" }));
     expect(document.documentElement.dataset.theme).toBe("light");
 
-    // Navigate to a profile page and verify theme persists across routes
-    await userEvent.click(screen.getByRole("button", { name: /Zdjęcie profilowe zoria/ }));
-    await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Zobacz profil" }));
-    expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent("zoria");
+    await pickFromProfileMenu("Profil");
+    expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent("kasia_top");
     expect(document.documentElement.dataset.theme).toBe("light");
 
-    await userEvent.click(screen.getByRole("button", { name: "Ciemny motyw" }));
+    await pickFromProfileMenu("Ustawienia");
+    await userEvent.click(screen.getByRole("radio", { name: "Ciemny" }));
     expect(document.documentElement.dataset.theme).toBe("dark");
   });
 });
