@@ -1,7 +1,6 @@
 {
   "topbar.gamesNav": "Games",
-  "topbar.myProfile": "My profile: {name}",
-  "topbar.loggedInAs": "LOGGED IN AS",
+  "topbar.profileMenu": "Profile menu: {name}",
   "topbar.signIn": "Sign in",
   "logo.home": "TeamON — home page",
   "languageToggle.label": "Choose language",
@@ -263,5 +262,14 @@
   "newListing.error.network": "Can't reach the server. Try again.",
   "newListing.error.publishFailed": "Couldn't publish the listing. Try again.",
   "card.gameModes": "Game modes",
-  "modal.gameModes": "GAME MODES"
+  "modal.gameModes": "GAME MODES",
+  "menu.profile": "Profile",
+  "menu.settings": "Settings",
+  "status.online": "Online",
+  "settings.title": "Settings",
+  "settings.theme": "Theme",
+  "settings.themeSystem": "System",
+  "settings.themeLight": "Light",
+  "settings.themeDark": "Dark",
+  "settings.language": "Language"
 }

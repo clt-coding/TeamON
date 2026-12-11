@@ -5,6 +5,7 @@ export const ROUTES = {
   profile: "/profile/:username",
   myProfile: "/profile/me",
   newListing: "/listings/new",
+  settings: "/settings",
 } as const;
 
 export const profilePath = (username: string) =>

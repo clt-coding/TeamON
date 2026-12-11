@@ -54,48 +54,11 @@
   font-size: 12px;
   white-space: nowrap;
 }
-.profileChip {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 0 0 0 18px;
-  border-left: 1px solid var(--line);
-  cursor: pointer;
-  text-align: left;
-}
-.profileChip img {
-  width: 37px;
-  height: 37px;
-  object-fit: cover;
-  border-radius: 50%;
-}
-.profileChip span {
-  font-size: 12px;
-  font-weight: 600;
-  min-width: 85px;
-}
-.profileChip small {
-  display: block;
-  color: var(--muted-dim);
-  font-size: 7px;
-  letter-spacing: 0.1em;
-  margin-bottom: 3px;
-}
-.profileChip svg {
-  color: var(--muted-dim);
-  transform: rotate(90deg);
-}
 
 @media (max-width: 1000px) {
   .topbar {
     gap: 20px;
     padding: 0 20px;
-  }
-  .profileChip small {
-    display: none;
-  }
-  .profileChip span {
-    min-width: 45px;
   }
 }
 
@@ -109,11 +72,6 @@
   .actions {
     gap: 8px;
   }
-  .profileChip {
-    padding-left: 8px;
-  }
-  .profileChip span,
-  .profileChip svg,
   .newListingText {
     display: none;
   }
@@ -121,12 +79,8 @@
     padding: 5px 10px;
     font-size: 14px;
   }
-  .profileChip img {
-    width: 34px;
-    height: 34px;
-  }
 }
-.logout {
+.signIn {
   padding: 8px 12px;
   border: 1px solid var(--line);
   border-radius: 8px;
@@ -135,8 +89,9 @@
   font-size: 12px;
   font-weight: 600;
   cursor: pointer;
+  white-space: nowrap;
 }
-.logout:hover {
+.signIn:hover {
   color: var(--white);
   border-color: var(--purple);
 }

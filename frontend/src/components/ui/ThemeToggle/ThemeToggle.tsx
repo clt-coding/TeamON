@@ -1,17 +1,17 @@
 import { useApp } from "../../../context/AppContext";
 import { useTranslation } from "../../../i18n";
-import type { Theme } from "../../../types";
+import type { ResolvedTheme } from "../../../types";
 import { cx } from "../../../utils/cx";
 import { Icon } from "../Icon";
 import styles from "./ThemeToggle.module.css";
 
-const THEMES: Array<{ value: Theme; icon: "moon" | "sun"; labelKey: "themeToggle.dark" | "themeToggle.light" }> = [
+const THEMES: Array<{ value: ResolvedTheme; icon: "moon" | "sun"; labelKey: "themeToggle.dark" | "themeToggle.light" }> = [
   { value: "dark", icon: "moon", labelKey: "themeToggle.dark" },
   { value: "light", icon: "sun", labelKey: "themeToggle.light" },
 ];
 
 export function ThemeToggle() {
-  const { theme, setTheme } = useApp();
+  const { resolvedTheme, setTheme } = useApp();
   const { t } = useTranslation();
 
   return (
@@ -20,8 +20,8 @@ export function ThemeToggle() {
         <button
           key={value}
           type="button"
-          className={cx(theme === value && styles.active)}
-          aria-pressed={theme === value}
+          className={cx(resolvedTheme === value && styles.active)}
+          aria-pressed={resolvedTheme === value}
           aria-label={t(labelKey)}
           title={t(labelKey)}
           onClick={() => setTheme(value)}

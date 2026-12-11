@@ -1,7 +1,6 @@
 {
   "topbar.gamesNav": "Gry",
-  "topbar.myProfile": "Mój profil: {name}",
-  "topbar.loggedInAs": "ZALOGOWANO JAKO",
+  "topbar.profileMenu": "Menu profilu: {name}",
   "topbar.signIn": "Zaloguj się",
   "logo.home": "TeamON — strona główna",
   "languageToggle.label": "Wybierz język",
@@ -263,5 +262,14 @@
   "newListing.error.network": "Brak połączenia z serwerem. Spróbuj ponownie.",
   "newListing.error.publishFailed": "Nie udało się opublikować ogłoszenia. Spróbuj ponownie.",
   "card.gameModes": "Tryby gry",
-  "modal.gameModes": "TRYBY GRY"
+  "modal.gameModes": "TRYBY GRY",
+  "menu.profile": "Profil",
+  "menu.settings": "Ustawienia",
+  "status.online": "Dostępny",
+  "settings.title": "Ustawienia",
+  "settings.theme": "Motyw",
+  "settings.themeSystem": "System",
+  "settings.themeLight": "Jasny",
+  "settings.themeDark": "Ciemny",
+  "settings.language": "Język"
 }

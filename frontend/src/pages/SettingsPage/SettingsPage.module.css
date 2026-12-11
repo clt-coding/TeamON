@@ -1,0 +1,65 @@
+.page {
+  width: min(720px, calc(100% - 50px));
+  margin: 0 auto;
+  padding: 40px 0 80px;
+}
+.page h1 {
+  margin: 0 0 28px;
+  color: var(--white);
+  font-size: 28px;
+  letter-spacing: -0.04em;
+}
+.section {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 20px 0;
+  border-top: 1px solid var(--line);
+}
+.section h2 {
+  margin: 0;
+  color: var(--white);
+  font-size: 14px;
+  font-weight: 700;
+}
+.options {
+  display: flex;
+  padding: 3px;
+  border: 1px solid var(--line);
+  background: var(--pill-bg);
+  border-radius: 99px;
+}
+.option {
+  position: relative;
+  padding: 7px 14px;
+  border-radius: 99px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.option input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.option:has(input:focus-visible) {
+  outline: 2px solid var(--purple);
+  outline-offset: 2px;
+}
+.option.active {
+  background: var(--white);
+  color: var(--surface);
+}
+
+@media (max-width: 740px) {
+  .page {
+    width: calc(100% - 32px);
+    padding-top: 28px;
+  }
+  .section {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}

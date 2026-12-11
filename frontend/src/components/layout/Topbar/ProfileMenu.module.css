@@ -1,0 +1,87 @@
+.root {
+  position: relative;
+  padding-left: 18px;
+  border-left: 1px solid var(--line);
+}
+.trigger {
+  position: relative;
+  display: block;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  cursor: pointer;
+}
+.trigger img {
+  display: block;
+  width: 37px;
+  height: 37px;
+  object-fit: cover;
+  border-radius: 50%;
+  transition: box-shadow 0.15s;
+}
+.trigger:hover img,
+.trigger[aria-expanded="true"] img {
+  box-shadow: 0 0 0 2px var(--purple);
+}
+.statusDot {
+  position: absolute;
+  right: -1px;
+  bottom: -1px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--online);
+  border: 2px solid var(--bg-elevated);
+}
+.menu {
+  position: absolute;
+  top: calc(100% + 12px);
+  right: 0;
+  min-width: 200px;
+  display: grid;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--bg-elevated);
+  box-shadow: var(--shadow-card);
+  z-index: 30;
+}
+.menu button {
+  padding: 9px 12px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--white);
+  font-size: 12px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+.menu button:hover,
+.menu button:focus-visible {
+  background: var(--surface-hover);
+  outline: none;
+}
+.menu hr {
+  margin: 5px 6px;
+  border: 0;
+  border-top: 1px solid var(--line);
+}
+.menu .danger {
+  color: var(--muted);
+}
+.menu .danger:hover,
+.menu .danger:focus-visible {
+  color: var(--white);
+}
+
+@media (max-width: 740px) {
+  .root {
+    padding-left: 8px;
+  }
+  .trigger img {
+    width: 34px;
+    height: 34px;
+  }
+}
