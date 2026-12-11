@@ -86,7 +86,8 @@ export function toPlayer(
     title: "",
     description: "",
     image: profile?.avatarUrl ?? PLACEHOLDER_AVATAR,
-    online: true,
+    // Cards show only online / offline: away and do not disturb are online.
+    online: profile !== null && profile.status !== "OFFLINE",
     // 0 = not given: the card and the listing details then leave it out.
     yearsPlaying: profile?.yearsPlaying ?? 0,
     voiceChat: voiceChatFromApi(profile?.voiceChat ?? "ANY"),

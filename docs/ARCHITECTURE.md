@@ -64,7 +64,7 @@ Static reference data lives in `frontend/src/data/` and can stay on the frontend
 
 **Stack:** Go, standard library `net/http` (Go 1.22+ routing), PostgreSQL on **Supabase** via a `pgx` connection pool, migrations with the Supabase CLI, [Air](https://github.com/air-verse/air) for live reload. How to run it locally: [backend/README.md](../backend/README.md).
 
-**Current state:** server skeleton with config, logging, graceful shutdown and `GET /api/v1/health` (pings the database). The first migration (`backend/supabase/migrations/*_init_schema.sql`) creates the full schema: auth (`users`, `otp_codes`, `passkey_credentials`, `webauthn_ceremonies`, `sessions`) and the domain (`player_profiles`, `listings`, `applications`, `chat_messages`). Auth endpoints are done (email code sign-in/sign-up, registration form, password sign-in with lockout, refresh, logout, `/me`; see [backend/README.md](../backend/README.md#endpoints)); the second migration makes `users.username` optional until the registration form is submitted. Profiles are done: `GET` / `PUT /api/v1/me/profile` read and save the signed-in player's own profile (with their Discord tag; the API validates every field with the same rules as the database), and `GET /api/v1/players/{username}` returns another player's public profile, never with the Discord tag. Avatars are done: an upload with a crop is turned upright, cut, scaled to 512×512 JPEG on the server and served from `GET /api/v1/avatars/{id}`. Listings are done: create, update, close, delete (author only), and a search of active listings with filters and cursor pages; the author shown with a listing is the public profile, without Discord. Applications aren't done yet.
+**Current state:** server skeleton with config, logging, graceful shutdown and `GET /api/v1/health` (pings the database). The first migration (`backend/supabase/migrations/*_init_schema.sql`) creates the full schema: auth (`users`, `otp_codes`, `passkey_credentials`, `webauthn_ceremonies`, `sessions`) and the domain (`player_profiles`, `listings`, `applications`, `chat_messages`). Auth endpoints are done (email code sign-in/sign-up, registration form, password sign-in with lockout, refresh, logout, `/me`; see [backend/README.md](../backend/README.md#endpoints)); the second migration makes `users.username` optional until the registration form is submitted. Profiles are done: `GET` / `PUT /api/v1/me/profile` read and save the signed-in player's own profile (with their Discord tag; the API validates every field with the same rules as the database), and `GET /api/v1/players/{username}` returns another player's public profile, never with the Discord tag. Avatars are done: an upload with a crop is turned upright, cut, scaled to 512×512 JPEG on the server and served from `GET /api/v1/avatars/{id}`. Listings are done: create, update, close, delete (author only), and a search of active listings with filters and cursor pages; the author shown with a listing is the public profile, without Discord. The player's status (online, away, do not disturb, invisible) and deleting an account are done too. Applications aren't done yet.
 
 **Auth:** by **email one-time code**, **passkey** (WebAuthn) or an optional **password**. The password is never stored in plain text, only as an argon2id hash (bcrypt also accepted); OTP codes and session tokens are stored only as hashes. Password sign-in locks the account for a while after too many failed attempts (`users.failed_login_attempts`, `users.locked_until`), and "forgot password" uses an email code (`RESET_PASSWORD`).
 
@@ -171,27 +171,25 @@ The frontend is deployed by Cloudflare Workers Builds (configured in the Cloudfl
 
 Done:
 
-- **API client** in `frontend/src/lib/api/`: `apiCall` in `client.ts` and one module per resource (`auth.ts`, `health.ts`, `profile.ts`, `avatar.ts`, `listings.ts`), all exported from `index.ts`. Usage: [frontend/README.md](../frontend/README.md#calling-the-api).
+- **API client** in `frontend/src/lib/api/`: `apiCall` in `client.ts` and one module per resource (`auth.ts`, `health.ts`, `profile.ts`, `avatar.ts`, `listings.ts`, `presence.ts`), all exported from `index.ts`. Usage: [frontend/README.md](../frontend/README.md#calling-the-api).
 - **API address** from the Vite env variable `VITE_API_URL` (default `http://localhost:8080`; `frontend/.env.example`). It is built into the bundle, so it is set in the hosting's settings at build time.
 - **Tokens:** the access token is kept only in memory (not `localStorage`, which any injected script could read). The refresh token is an httpOnly cookie the frontend never sees. `refresh()` on app start restores the session, and `apiCall` refreshes an expired access token by itself.
 - **Sign-in screens:** email → code → register form when `user.registrationComplete` is `false`, plus password sign-in; the signed-in user is in `AuthContext`.
 - **Profile functions** in `lib/api/profile.ts`: `getMyProfile`, `updateMyProfile`, `getPlayerProfile`, plus `toProfileInput` (form values from a profile, or the defaults) and `PROFILE_LIMITS` (the API's validation limits).
 - **Avatar functions** in `lib/api/avatar.ts`: `uploadAvatar(file, crop)` (the crop in pixels, as crop components return it) and `deleteAvatar`. Every `avatarUrl` lib/api returns is a full URL for `<img src>`.
 - **Listing functions** in `lib/api/listings.ts`: `listListings(filters)` (pages with `nextCursor`), `listMyListings`, `getListing`, `createListing`, `updateListing`, `closeListing`, `deleteListing`, plus `toListingInput` and `LISTING_LIMITS`.
+- **Status functions** in `lib/api/presence.ts`: `sendHeartbeat(idle)` and `setPresenceStatus(status)`, plus `PRESENCE_TIMING`. `StatusProvider` (`context/StatusContext`) uses them: heartbeats, going idle, and the status picked in the profile menu. Profiles and listing authors have `status`; cards show it as online / offline. **Account deletion:** `deleteAccount` in `lib/api/auth.ts`.
 
 Next:
 
 1. Save the registration form's player fields with `updateMyProfile` instead of `profileStore.ts` (`localStorage`), and load them with `getMyProfile`. Show an `invalid_field` error next to the field named in `ApiError.field`.
 2. Profile page on `getPlayerProfile` (and `getMyProfile` for `/profile/me`), with a form to edit your own profile and an avatar picker with a crop (`uploadAvatar`). Its "open listings" come from `listListings({ author })`.
 3. Dashboard on `listListings`: the filters become query parameters (the backend filters and sorts), "load more" passes `nextCursor`. A form to post a listing (`createListing`), and "my listings" with close / delete. Keep `data/players.mock.ts` for tests.
+4. Deleting the account in the settings, with a confirmation (`deleteAccount`).
 
 ## Decisions still open
 
-| Decision           | Notes                                                                                                                                                                                                           |
-| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Real-time "online" | the `online` flag needs presence tracking or should be dropped (the schema has `sessions.last_used_at`, enough for "active recently"). Until then a profile has `lookingNow`, a flag the player sets themselves |
-
-When one of these is decided, update this document in the same PR.
+None right now. When one comes up, list it here; when it's decided, move it below in the same PR.
 
 ### Decided
 
@@ -202,3 +200,4 @@ When one of these is decided, update this document in the same PR.
 | Auth              | email OTP + passkeys (WebAuthn) + optional password (argon2id)                                                                                                                                                                                                               |
 | Hosting           | frontend: Cloudflare Workers (static assets); backend: Google Cloud Run (`europe-west1`, scales to zero), image in Artifact Registry, secrets in Secret Manager. Domains: frontend on `teamon.games`, API on `api.teamon.games`, so the refresh cookie stays same-site       |
 | Avatars           | cropped and scaled on the server (512×512 JPEG, tens of KB) and stored in PostgreSQL (`avatars.image`), served by the API with a one-year cache (a new upload gets a new URL). Move them to object storage (Supabase Storage / Cloud Storage) if the database grows too much |
+| Player status     | the frontend sends a heartbeat every minute (`users.last_seen_at`); whether someone is online is worked out when their profile is read, so there is no timer and no WebSocket. Every API request checks its session in the database, so logging out or deleting the account takes effect at once |

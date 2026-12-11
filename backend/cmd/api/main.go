@@ -106,11 +106,12 @@ func run[D db](
 // newRouter wires repositories, services and handlers together.
 func newRouter(cfg *config.Config, log *slog.Logger, pool db) http.Handler {
 	tokens := jwt.NewManager(cfg.JWTSecret, cfg.JWTAccessTTL)
+	sessions := repository.NewSessionRepository(pool)
 
 	authService := service.NewAuthService(service.AuthDeps{
 		Users:     repository.NewUserRepository(pool),
 		OTPs:      repository.NewOTPRepository(pool),
-		Sessions:  repository.NewSessionRepository(pool),
+		Sessions:  sessions,
 		Tokens:    tokens,
 		Passwords: hasher.NewPasswordHasher(hasher.DefaultParams),
 		Codes:     hasher.NewCodeHasher(cfg.OTPSecret),
@@ -130,7 +131,9 @@ func newRouter(cfg *config.Config, log *slog.Logger, pool db) http.Handler {
 		Profile:  handler.NewProfile(service.NewProfileService(repository.NewProfileRepository(pool)), log),
 		Listings: handler.NewListing(service.NewListingService(repository.NewListingRepository(pool)), log),
 		Avatars:  handler.NewAvatar(service.NewAvatarService(repository.NewAvatarRepository(pool)), log),
+		Presence: handler.NewPresence(service.NewPresenceService(repository.NewPresenceRepository(pool)), log),
 		Tokens:   tokens,
+		Sessions: sessions,
 	})
 }
 

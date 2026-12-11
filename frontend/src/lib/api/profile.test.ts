@@ -25,6 +25,8 @@ const profile: PlayerProfile = {
   favoriteChampions: ["Lux"],
   interests: ["Anime"],
   avatarUrl: null,
+  status: "OFFLINE",
+  presenceStatus: "INVISIBLE",
   createdAt: "2026-12-09T14:00:00Z",
   updatedAt: "2026-12-09T14:00:00Z",
 };
@@ -122,6 +124,7 @@ describe("updateMyProfile", () => {
 describe("getPlayerProfile", () => {
   const pub: PublicPlayerProfile = { ...profile };
   delete (pub as Partial<PlayerProfile>).discord;
+  delete (pub as Partial<PlayerProfile>).presenceStatus;
 
   it("returns the public profile", async () => {
     const fetch = mockFetch(jsonResponse(200, { profile: pub }));

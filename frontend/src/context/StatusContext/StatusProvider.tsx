@@ -1,50 +1,30 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
+import { ApiError, PRESENCE_TIMING, sendHeartbeat, setPresenceStatus } from "../../lib/api";
+import { statusFromApi, statusToApi } from "../../lib/status";
 import type { UserStatus } from "../../types";
 import { useAuth } from "../AuthContext";
-import { IDLE_AFTER_MS, STATUS_STORAGE_KEY, StatusContext } from "./context";
+import { IDLE_AFTER_MS, StatusContext } from "./context";
 
-const STATUSES: UserStatus[] = ["online", "idle", "dnd", "invisible"];
 const ACTIVITY_EVENTS = ["mousemove", "mousedown", "keydown", "wheel", "scroll", "touchstart"];
 
-function readStoredStatus(): UserStatus | undefined {
-  try {
-    const stored = localStorage.getItem(STATUS_STORAGE_KEY);
-    return STATUSES.find((status) => status === stored);
-  } catch {
-    return undefined;
-  }
-}
-
 /**
- * The signed-in user's own status.
- *
- * Mocked until the backend status endpoints exist: the pick is kept in
- * localStorage. TODO(#67): load it from the API, save picks with
- * PUT /api/v1/me/status and send POST /api/v1/me/heartbeat every minute
- * with the idle flag.
+ * The signed-in user's own status: keeps them online for others with a
+ * heartbeat every minute, and loads and saves the status they pick.
  */
-export function StatusProvider({
-  children,
-  initialStatus,
-}: {
-  children: ReactNode;
-  initialStatus?: UserStatus;
-}) {
+export function StatusProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth();
-  const [selectedStatus, setSelectedStatus] = useState<UserStatus>(
-    () => initialStatus ?? readStoredStatus() ?? "online",
-  );
+  // Kept with the user's id, so the next account to sign in starts afresh.
+  const [picked, setPicked] = useState<{ userId: string; status: UserStatus } | null>(null);
   const [inactive, setInactive] = useState(false);
-  const watchActivity = Boolean(user) && selectedStatus === "online";
+  const picks = useRef({ made: 0, saving: 0 });
 
-  useEffect(() => {
-    try {
-      localStorage.setItem(STATUS_STORAGE_KEY, selectedStatus);
-    } catch {
-      // Storage can be blocked (private mode); the pick just won't persist.
-    }
-  }, [selectedStatus]);
+  const userId = user?.id ?? null;
+  const selectedStatus: UserStatus = picked && picked.userId === userId ? picked.status : "online";
+  const watchActivity = Boolean(user) && selectedStatus === "online";
+  const idle = watchActivity && inactive;
+  // The API wants a finished sign-up.
+  const onlineId = user?.registrationComplete ? user.id : null;
 
   // Online turns into idle after 5 min without activity (a hidden tab gets
   // none), and back on the next activity. Statuses picked by hand stay.
@@ -72,12 +52,48 @@ export function StatusProvider({
     };
   }, [watchActivity]);
 
-  function setStatus(status: UserStatus) {
+  // A heartbeat at once, then every minute, and whenever idle changes.
+  useEffect(() => {
+    if (!onlineId) return;
+    const controller = new AbortController();
+    async function beat() {
+      const { made, saving } = picks.current;
+      try {
+        const { presenceStatus } = await sendHeartbeat(idle, controller.signal);
+        // The answer can be older than a pick made or saved meanwhile.
+        if (controller.signal.aborted || saving > 0 || made !== picks.current.made) return;
+        setPicked({ userId: onlineId!, status: statusFromApi(presenceStatus) });
+      } catch (err) {
+        // The session is over, e.g. signed out elsewhere. After any other
+        // error (like no internet) the next heartbeat tries again.
+        if (err instanceof ApiError && err.status === 401) window.clearInterval(timer);
+      }
+    }
+    const timer = window.setInterval(beat, PRESENCE_TIMING.heartbeatMs);
+    void beat();
+    return () => {
+      window.clearInterval(timer);
+      controller.abort();
+    };
+  }, [onlineId, idle]);
+
+  /** Shows the picked status at once; goes back to the previous one if it can't be saved. */
+  async function setStatus(status: UserStatus) {
+    if (!userId) return;
     setInactive(false);
-    setSelectedStatus(status);
+    setPicked({ userId, status });
+    const pick = ++picks.current.made;
+    picks.current.saving++;
+    try {
+      await setPresenceStatus(statusToApi(status));
+    } catch {
+      if (pick === picks.current.made) setPicked({ userId, status: selectedStatus });
+    } finally {
+      picks.current.saving--;
+    }
   }
 
-  const status: UserStatus = watchActivity && inactive ? "idle" : selectedStatus;
+  const status: UserStatus = idle ? "idle" : selectedStatus;
 
   return (
     <StatusContext.Provider value={{ status, selectedStatus, setStatus }}>

@@ -17,13 +17,15 @@ type Deps struct {
 	Profile     *handler.Profile
 	Listings    *handler.Listing
 	Avatars     *handler.Avatar
+	Presence    *handler.Presence
 	Tokens      middleware.TokenParser
+	Sessions    middleware.SessionChecker
 }
 
 // New builds the API router.
 func New(d Deps) http.Handler {
 	mux := http.NewServeMux()
-	signedIn := middleware.Authenticate(d.Tokens)
+	signedIn := middleware.Authenticate(d.Tokens, d.Sessions, d.Log)
 
 	mux.HandleFunc("GET /api/v1/health", handler.Health(d.DB))
 
@@ -38,6 +40,7 @@ func New(d Deps) http.Handler {
 	// that needs a user should use signedIn + middleware.RequireRegistration.
 	mux.Handle("POST /api/v1/auth/register", signedIn(http.HandlerFunc(d.Auth.Register)))
 	mux.Handle("GET /api/v1/me", signedIn(http.HandlerFunc(d.Auth.Me)))
+	mux.Handle("DELETE /api/v1/me", signedIn(http.HandlerFunc(d.Auth.DeleteMe)))
 
 	// Everything else: signed in AND registration finished.
 	registered := func(h http.HandlerFunc) http.Handler {
@@ -46,6 +49,9 @@ func New(d Deps) http.Handler {
 	mux.Handle("GET /api/v1/me/profile", registered(d.Profile.GetMine))
 	mux.Handle("PUT /api/v1/me/profile", registered(d.Profile.UpdateMine))
 	mux.Handle("GET /api/v1/players/{username}", registered(d.Profile.GetPlayer))
+
+	mux.Handle("POST /api/v1/me/heartbeat", registered(d.Presence.Heartbeat))
+	mux.Handle("PUT /api/v1/me/status", registered(d.Presence.SetStatus))
 
 	mux.Handle("PUT /api/v1/me/avatar", registered(d.Avatars.Upload))
 	mux.Handle("DELETE /api/v1/me/avatar", registered(d.Avatars.Delete))

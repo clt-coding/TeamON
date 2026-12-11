@@ -22,6 +22,7 @@ type fakeUsers struct {
 	upsertErr   error
 	getErr      error
 	completeErr error
+	deleteErr   error
 	successErr  error
 
 	login     *domain.LoginRecord // returned by GetLoginByEmail
@@ -29,6 +30,7 @@ type fakeUsers struct {
 	failedErr error
 
 	upsertedEmail string
+	deletedID     string
 	successID     string // last RecordSuccessfulLogin
 	completed     struct{ id, username, hash string }
 	failed        []failedLogin
@@ -53,6 +55,11 @@ func (f *fakeUsers) GetByID(context.Context, string) (*domain.User, error) {
 		return nil, f.getErr
 	}
 	return f.user, nil
+}
+
+func (f *fakeUsers) Delete(_ context.Context, id string) error {
+	f.deletedID = id
+	return f.deleteErr
 }
 
 func (f *fakeUsers) CompleteRegistration(_ context.Context, id, username, hash string) (*domain.User, error) {

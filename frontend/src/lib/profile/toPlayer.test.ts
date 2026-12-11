@@ -62,6 +62,16 @@ describe("toPlayer", () => {
     });
   });
 
+  it.each([
+    ["ONLINE", true],
+    ["AWAY", true],
+    ["DND", true],
+    ["OFFLINE", false],
+  ] as const)("shows a player who is %s as online: %s", (status, online) => {
+    expect(toPlayer({ ...testProfile, status }).online).toBe(online);
+    expect(listingToPlayer({ ...testListing, author: { ...testProfile, status } }, -1).online).toBe(online);
+  });
+
   it("maps text-only voice chat to 'no voice chat' and ANY to voice chat", () => {
     expect(toPlayer({ ...testProfile, voiceChat: "TEXT_ONLY" }).voiceChat).toBe(NO_VOICE_CHAT);
     expect(toPlayer({ ...testProfile, voiceChat: "ANY" }).voiceChat).toBe("Discord");

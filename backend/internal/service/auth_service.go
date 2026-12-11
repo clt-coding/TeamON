@@ -20,6 +20,7 @@ import (
 type UserStore interface {
 	UpsertVerified(ctx context.Context, email string) (*domain.User, error)
 	GetByID(ctx context.Context, id string) (*domain.User, error)
+	Delete(ctx context.Context, id string) error
 	CompleteRegistration(ctx context.Context, id, username, passwordHash string) (*domain.User, error)
 	GetLoginByEmail(ctx context.Context, email string) (*domain.LoginRecord, error)
 	RecordFailedLogin(ctx context.Context, id string, maxAttempts int, lockFor time.Duration) error
@@ -399,6 +400,9 @@ func (s *AuthService) Refresh(ctx context.Context, refreshToken string) (*AuthRe
 	}
 
 	user, err := s.Users.GetByID(ctx, session.UserID)
+	if errors.Is(err, domain.ErrNotFound) {
+		return nil, domain.ErrInvalidSession // the account was deleted just now
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -427,6 +431,15 @@ func (s *AuthService) Logout(ctx context.Context, refreshToken string) error {
 // Me returns the signed-in user.
 func (s *AuthService) Me(ctx context.Context, userID string) (*domain.User, error) {
 	return s.Users.GetByID(ctx, userID)
+}
+
+// DeleteAccount removes the signed-in user and all their data for good, and
+// signs them out everywhere. The email and the username become free again.
+func (s *AuthService) DeleteAccount(ctx context.Context, userID string) error {
+	if err := s.Users.Delete(ctx, userID); err != nil {
+		return fmt.Errorf("delete account: %w", err)
+	}
+	return nil
 }
 
 // truncate cuts s to at most n runes.

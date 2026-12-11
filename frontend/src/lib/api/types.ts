@@ -85,6 +85,22 @@ export type Gender = (typeof GENDERS)[number];
 export type VoiceChatPref = (typeof VOICE_CHAT_PREFS)[number];
 export type PlayStyle = (typeof PLAY_STYLES)[number];
 
+/** The statuses a player can pick. */
+export const PRESENCE_STATUSES = ["ONLINE", "AWAY", "DND", "INVISIBLE"] as const;
+/** The statuses other players see: someone INVISIBLE looks OFFLINE. */
+export const PLAYER_STATUSES = ["ONLINE", "AWAY", "DND", "OFFLINE"] as const;
+
+export type PresenceStatus = (typeof PRESENCE_STATUSES)[number];
+export type PlayerStatus = (typeof PLAYER_STATUSES)[number];
+
+/** The signed-in player's status (POST /api/v1/me/heartbeat, PUT /api/v1/me/status). */
+export interface Presence {
+  /** What others see now. */
+  status: PlayerStatus;
+  /** What the player picked: select this one in the status menu. */
+  presenceStatus: PresenceStatus;
+}
+
 /** The signed-in player's own profile (GET /api/v1/me/profile). */
 export interface PlayerProfile {
   userId: string;
@@ -117,14 +133,21 @@ export interface PlayerProfile {
    * Changed with uploadAvatar / deleteAvatar, not with updateMyProfile.
    */
   avatarUrl: string | null;
+  /** What others see now. Changed with sendHeartbeat / setPresenceStatus. */
+  status: PlayerStatus;
+  /** Private: the status the player picked, e.g. INVISIBLE. Only in the owner's own profile. */
+  presenceStatus: PresenceStatus;
   /** ISO 8601. */
   createdAt: string;
   /** ISO 8601. */
   updatedAt: string;
 }
 
-/** Another player's profile (GET /api/v1/players/{username}): never has their Discord. */
-export type PublicPlayerProfile = Omit<PlayerProfile, "discord">;
+/**
+ * Another player's profile (GET /api/v1/players/{username}): never has their
+ * Discord or the status they picked (`status` is what they show).
+ */
+export type PublicPlayerProfile = Omit<PlayerProfile, "discord" | "presenceStatus">;
 
 /**
  * The editable part of a profile (PUT /api/v1/me/profile). Saving replaces

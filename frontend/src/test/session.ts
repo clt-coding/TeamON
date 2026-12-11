@@ -1,6 +1,6 @@
 import type { Listing, PlayerProfile, User } from "../lib/api";
 import { vi } from "vitest";
-import { jsonResponse, mockFetch } from "../lib/api/testUtils";
+import { jsonResponse } from "../lib/api/testUtils";
 
 export const testUser: User = {
   id: "u1",
@@ -32,6 +32,8 @@ export const testProfile: PlayerProfile = {
   interests: ["Muzyka"],
   lookingNow: false,
   avatarUrl: null,
+  status: "ONLINE",
+  presenceStatus: "ONLINE",
   createdAt: "2026-12-01T00:00:00Z",
   updatedAt: "2026-12-01T00:00:00Z",
 };
@@ -42,9 +44,12 @@ export const testProfile: PlayerProfile = {
  * like the app does on a reload.
  */
 export function mockSession(profile: PlayerProfile | null = testProfile, user: User = testUser) {
-  return mockFetch(
-    jsonResponse(200, { accessToken: "t", accessTokenExpiresAt: "2026-12-09T12:00:00Z", user }),
-    jsonResponse(200, { profile }),
+  return mockApi(
+    {
+      "POST /api/v1/auth/refresh": () =>
+        jsonResponse(200, { accessToken: "t", accessTokenExpiresAt: "2099-01-01T00:00:00Z", user }),
+    },
+    profile,
   );
 }
 
@@ -52,14 +57,15 @@ type Handler = (init: RequestInit) => Response;
 
 /**
  * Replaces fetch with routes keyed "METHOD /path" (path without the API URL
- * and query). Unknown routes answer 404. The session restore and the own
- * profile are answered unless overridden.
+ * and query). Unknown routes answer 404. The session restore, the own profile
+ * and heartbeats are answered unless overridden.
  */
 export function mockApi(routes: Record<string, Handler> = {}, profile: PlayerProfile | null = testProfile) {
   const all: Record<string, Handler> = {
     "POST /api/v1/auth/refresh": () =>
       jsonResponse(200, { accessToken: "t", accessTokenExpiresAt: "2099-01-01T00:00:00Z", user: testUser }),
     "GET /api/v1/me/profile": () => jsonResponse(200, { profile }),
+    "POST /api/v1/me/heartbeat": () => jsonResponse(200, { status: "ONLINE", presenceStatus: "ONLINE" }),
     ...routes,
   };
   const fn = vi.fn(async (input: RequestInfo | URL, init: RequestInit = {}) => {

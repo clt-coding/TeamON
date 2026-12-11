@@ -58,6 +58,22 @@ func (authStub) Refresh(context.Context, string) (*service.AuthResult, error) {
 }
 func (authStub) Logout(context.Context, string) error             { return nil }
 func (authStub) Me(context.Context, string) (*domain.User, error) { return stubUser, nil }
+func (authStub) DeleteAccount(context.Context, string) error      { return nil }
+
+// sessionStub says every session is signed in, unless ended.
+type sessionStub struct{ ended bool }
+
+func (s sessionStub) IsActive(context.Context, string, string) (bool, error) { return !s.ended, nil }
+
+// presenceStub answers every call.
+type presenceStub struct{}
+
+func (presenceStub) Heartbeat(context.Context, string, bool) (domain.Presence, error) {
+	return domain.Presence{}, nil
+}
+func (presenceStub) SetStatus(context.Context, string, string) (domain.Presence, error) {
+	return domain.Presence{}, nil
+}
 
 // profileStub returns an empty profile.
 type profileStub struct{}
@@ -128,6 +144,8 @@ func TestRoutes(t *testing.T) {
 		Profile:     handler.NewProfile(profileStub{}, log),
 		Listings:    handler.NewListing(listingStub{}, log),
 		Avatars:     handler.NewAvatar(avatarStub{}, log),
+		Presence:    handler.NewPresence(presenceStub{}, log),
+		Sessions:    sessionStub{},
 		Tokens:      tokens{},
 	}))
 	defer srv.Close()
@@ -155,6 +173,11 @@ func TestRoutes(t *testing.T) {
 		{http.MethodGet, "/api/v1/me", "", http.StatusUnauthorized},
 		{http.MethodGet, "/api/v1/me", "good", http.StatusOK},
 
+		{http.MethodDelete, "/api/v1/me", "", http.StatusUnauthorized},
+		{http.MethodDelete, "/api/v1/me", "good", http.StatusNoContent}, // also before registering
+		{http.MethodDelete, "/api/v1/me", "registered", http.StatusNoContent},
+		{http.MethodPost, "/api/v1/me", "registered", http.StatusMethodNotAllowed},
+
 		// The profile also needs a finished registration.
 		{http.MethodGet, "/api/v1/me/profile", "", http.StatusUnauthorized},
 		{http.MethodGet, "/api/v1/me/profile", "good", http.StatusForbidden},
@@ -168,6 +191,16 @@ func TestRoutes(t *testing.T) {
 		{http.MethodGet, "/api/v1/players/nyxie", "registered", http.StatusOK},
 		{http.MethodGet, "/api/v1/players/someone", "registered", http.StatusNotFound},
 		{http.MethodGet, "/api/v1/players/", "registered", http.StatusNotFound},
+
+		// Presence.
+		{http.MethodPost, "/api/v1/me/heartbeat", "", http.StatusUnauthorized},
+		{http.MethodPost, "/api/v1/me/heartbeat", "good", http.StatusForbidden},
+		{http.MethodPost, "/api/v1/me/heartbeat", "registered", http.StatusBadRequest}, // {} has no idle
+		{http.MethodGet, "/api/v1/me/heartbeat", "registered", http.StatusMethodNotAllowed},
+		{http.MethodPut, "/api/v1/me/status", "", http.StatusUnauthorized},
+		{http.MethodPut, "/api/v1/me/status", "good", http.StatusForbidden},
+		{http.MethodPut, "/api/v1/me/status", "registered", http.StatusOK},
+		{http.MethodGet, "/api/v1/me/status", "registered", http.StatusMethodNotAllowed},
 
 		// Avatars: the image itself needs no token.
 		{http.MethodPut, "/api/v1/me/avatar", "", http.StatusUnauthorized},
@@ -263,5 +296,37 @@ func TestRoutesCORS(t *testing.T) {
 	if resp.StatusCode != http.StatusUnauthorized || resp.Header.Get("Access-Control-Allow-Credentials") != "true" {
 		t.Errorf("GET /me: status %d, Allow-Credentials %q; the frontend must be able to read the 401",
 			resp.StatusCode, resp.Header.Get("Access-Control-Allow-Credentials"))
+	}
+}
+
+// After signing out or deleting the account, an access token that hasn't
+// expired yet opens nothing.
+func TestRoutesEndedSession(t *testing.T) {
+	log := slog.New(slog.NewTextHandler(io.Discard, nil))
+	h := New(Deps{
+		Log:      log,
+		DB:       okPinger{},
+		Auth:     handler.NewAuth(authStub{}, handler.AuthOptions{}, log),
+		Profile:  handler.NewProfile(profileStub{}, log),
+		Listings: handler.NewListing(listingStub{}, log),
+		Avatars:  handler.NewAvatar(avatarStub{}, log),
+		Presence: handler.NewPresence(presenceStub{}, log),
+		Tokens:   tokens{},
+		Sessions: sessionStub{ended: true},
+	})
+
+	for _, route := range []string{
+		"POST /auth/register", "GET /me", "DELETE /me", "GET /me/profile", "PUT /me/profile", "GET /players/nyxie",
+		"POST /me/heartbeat", "PUT /me/status", "PUT /me/avatar", "DELETE /me/avatar", "GET /listings", "POST /listings",
+		"GET /listings/known", "PUT /listings/known", "DELETE /listings/known", "POST /listings/known/close", "GET /me/listings",
+	} {
+		method, path, _ := strings.Cut(route, " ")
+		r := httptest.NewRequest(method, "/api/v1"+path, strings.NewReader(`{}`))
+		r.Header.Set("Authorization", "Bearer registered")
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		if w.Code != http.StatusUnauthorized || !strings.Contains(w.Body.String(), "invalid_token") {
+			t.Errorf("%s = %d %s, want 401 invalid_token", route, w.Code, w.Body)
+		}
 	}
 }

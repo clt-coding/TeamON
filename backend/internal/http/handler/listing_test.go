@@ -137,7 +137,7 @@ func TestListingJSON(t *testing.T) {
 	if !reflect.DeepEqual(listing, want) {
 		t.Errorf("listing =\n%v\nwant\n%v", listing, want)
 	}
-	if _, ok := author["discord"]; ok || author["username"] != "nyxie" || len(author) != 20 {
+	if _, ok := author["discord"]; ok || author["username"] != "nyxie" || author["status"] != "OFFLINE" || len(author) != 21 {
 		t.Errorf("author = %v; want the public profile without Discord", author)
 	}
 }
