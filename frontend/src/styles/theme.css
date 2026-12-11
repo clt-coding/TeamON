@@ -37,6 +37,9 @@
   --scrollbar-thumb: #2e2d36;
   --online: #72f5a8;
   --online-text: #86f4ad;
+  --status-idle: #f5c451;
+  --status-dnd: #ff6b81;
+  --status-offline: #7d7a88;
   --danger: #ff7777;
   --danger-border: #ef6262;
   --success: #327153;
@@ -82,6 +85,9 @@
   --scrollbar-thumb: #cfc7e3;
   --online: #16a34a;
   --online-text: #15803d;
+  --status-idle: #d99a06;
+  --status-dnd: #e11d48;
+  --status-offline: #8a8599;
   --danger: #dc2626;
   --danger-border: #ef4444;
   --success: #15803d;

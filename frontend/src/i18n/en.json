@@ -271,5 +271,12 @@
   "settings.themeSystem": "System",
   "settings.themeLight": "Light",
   "settings.themeDark": "Dark",
-  "settings.language": "Language"
+  "settings.language": "Language",
+  "menu.changeStatus": "Change status: {status}",
+  "menu.statusOptions": "Status",
+  "status.idle": "Idle",
+  "status.dnd": "Do Not Disturb",
+  "status.invisible": "Invisible",
+  "status.dndHint": "You won't receive notifications",
+  "status.invisibleHint": "You will appear offline"
 }

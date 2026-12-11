@@ -4,6 +4,7 @@ import { MemoryRouter, type InitialEntry } from "react-router";
 import { AppProvider } from "../context/AppContext";
 import { AuthProvider } from "../context/AuthContext";
 import { MyProfileProvider } from "../context/MyProfileContext";
+import { StatusProvider } from "../context/StatusContext";
 import type { Language, Theme } from "../types";
 
 export function renderWithProviders(
@@ -25,7 +26,9 @@ export function renderWithProviders(
     <AppProvider initialLanguage={language} initialTheme={theme}>
       <AuthProvider restore={restoreSession}>
         <MyProfileProvider>
-          <MemoryRouter initialEntries={initialEntries}>{ui}</MemoryRouter>
+          <StatusProvider>
+            <MemoryRouter initialEntries={initialEntries}>{ui}</MemoryRouter>
+          </StatusProvider>
         </MyProfileProvider>
       </AuthProvider>
     </AppProvider>,

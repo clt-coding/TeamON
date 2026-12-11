@@ -1,8 +1,9 @@
-import { fireEvent, screen } from "@testing-library/react";
+import { fireEvent, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Route, Routes } from "react-router";
 import { jsonResponse, mockFetch } from "../../../lib/api/testUtils";
 import { renderWithProviders } from "../../../test/renderWithProviders";
+import { STATUS_STORAGE_KEY } from "../../../context/StatusContext";
 import { mockApi, testProfile } from "../../../test/session";
 import { SignIn } from "../../../test/SignIn";
 import { Topbar } from "./Topbar";
@@ -49,20 +50,93 @@ describe("Topbar", () => {
     expect(trigger).toHaveAttribute("aria-haspopup", "menu");
     expect(trigger).toHaveAttribute("aria-expanded", "false");
     expect(trigger.querySelector("img")).toBeInTheDocument();
-    expect(trigger.querySelector('[title="Dostępny"]')).toBeInTheDocument();
+    expect(trigger.querySelector('[title="Dostępny"] [data-status="online"]')).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Wyloguj" })).not.toBeInTheDocument();
     expect(screen.queryByText("kasia_top")).not.toBeInTheDocument();
     expect(screen.queryByRole("group", { name: /język/i })).not.toBeInTheDocument();
     expect(screen.queryByRole("group", { name: /motyw/i })).not.toBeInTheDocument();
   });
 
-  it("opens a menu with Profil, Ustawienia and Wyloguj in that order", async () => {
+  it("opens a menu with status, Profil, Ustawienia and Wyloguj, each with an icon", async () => {
     renderSignedIn();
     const trigger = await openMenu();
     expect(trigger).toHaveAttribute("aria-expanded", "true");
-    const items = screen.getAllByRole("menuitem").map((item) => item.textContent);
-    expect(items).toEqual(["Profil", "Ustawienia", "Wyloguj"]);
-    expect(screen.getAllByRole("menuitem")[0]).toHaveFocus();
+    const items = screen.getAllByRole("menuitem");
+    expect(items.map((item) => item.getAttribute("aria-label") ?? item.textContent)).toEqual([
+      "Zmień status: Dostępny",
+      "Profil",
+      "Ustawienia",
+      "Wyloguj",
+    ]);
+    expect(items[0].querySelector('[data-status="online"]')).toBeInTheDocument();
+    expect(items[1].querySelector('[data-icon="user"]')).toBeInTheDocument();
+    expect(items[2].querySelector('[data-icon="settings"]')).toBeInTheDocument();
+    expect(items[3].querySelector('[data-icon="logout"]')).toBeInTheDocument();
+    expect(items[0]).toHaveFocus();
+  });
+
+  it("opens the status sub-menu with the four statuses", async () => {
+    renderSignedIn();
+    await openMenu();
+    await userEvent.click(screen.getByRole("menuitem", { name: "Zmień status: Dostępny" }));
+    const submenu = screen.getByRole("menu", { name: "Status" });
+    const options = within(submenu).getAllByRole("menuitemradio");
+    expect(options.map((option) => option.textContent)).toEqual([
+      "Dostępny",
+      "Zaraz wracam",
+      "Nie przeszkadzaćNie będziesz otrzymywać powiadomień",
+      "NiewidocznyTwój status będzie widniał jako offline",
+    ]);
+    expect(options[0]).toHaveAttribute("aria-checked", "true");
+    expect(options[0]).toHaveFocus();
+    expect(within(submenu).getByRole("separator")).toBeInTheDocument();
+  });
+
+  it("changes the status right away and remembers it", async () => {
+    renderSignedIn();
+    const trigger = await openMenu();
+    await userEvent.click(screen.getByRole("menuitem", { name: /Zmień status/ }));
+    await userEvent.click(screen.getByRole("menuitemradio", { name: /Nie przeszkadzać/ }));
+
+    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+    expect(trigger.querySelector('[data-status="dnd"]')).toBeInTheDocument();
+    expect(trigger.querySelector('[title="Nie przeszkadzać"]')).toBeInTheDocument();
+    expect(localStorage.getItem(STATUS_STORAGE_KEY)).toBe("dnd");
+
+    await userEvent.click(trigger);
+    expect(screen.getByRole("menuitem", { name: "Zmień status: Nie przeszkadzać" })).toBeInTheDocument();
+  });
+
+  it("opens the status sub-menu on hover", async () => {
+    renderSignedIn();
+    await openMenu();
+    const statusItem = screen.getByRole("menuitem", { name: /Zmień status/ });
+    await userEvent.hover(statusItem);
+    expect(screen.getByRole("menu", { name: "Status" })).toBeInTheDocument();
+    expect(statusItem).toHaveAttribute("aria-expanded", "true");
+    await userEvent.unhover(statusItem);
+    expect(screen.queryByRole("menu", { name: "Status" })).not.toBeInTheDocument();
+  });
+
+  it("works the status sub-menu with the keyboard", async () => {
+    renderSignedIn();
+    await openMenu();
+    const statusItem = screen.getByRole("menuitem", { name: /Zmień status/ });
+    expect(statusItem).toHaveFocus();
+
+    await userEvent.keyboard("{ArrowRight}");
+    const options = screen.getAllByRole("menuitemradio");
+    expect(options[0]).toHaveFocus();
+    await userEvent.keyboard("{ArrowDown}");
+    expect(options[1]).toHaveFocus();
+
+    await userEvent.keyboard("{ArrowLeft}");
+    expect(screen.queryByRole("menu", { name: "Status" })).not.toBeInTheDocument();
+    expect(statusItem).toHaveFocus();
+
+    await userEvent.keyboard("{ArrowRight}{ArrowDown}{Enter}");
+    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+    expect(localStorage.getItem(STATUS_STORAGE_KEY)).toBe("idle");
   });
 
   it("goes to my profile from the menu and closes it", async () => {
@@ -109,16 +183,18 @@ describe("Topbar", () => {
   it("moves between items with the arrow keys", async () => {
     renderSignedIn();
     await openMenu();
-    const [profile, settings, logout] = screen.getAllByRole("menuitem");
+    const [status, profile, settings, logout] = screen.getAllByRole("menuitem");
+    await userEvent.keyboard("{ArrowDown}");
+    expect(profile).toHaveFocus();
     await userEvent.keyboard("{ArrowDown}");
     expect(settings).toHaveFocus();
     await userEvent.keyboard("{ArrowDown}");
     expect(logout).toHaveFocus();
     await userEvent.keyboard("{ArrowDown}");
-    expect(profile).toHaveFocus();
+    expect(status).toHaveFocus();
     await userEvent.keyboard("{ArrowUp}");
     expect(logout).toHaveFocus();
-    await userEvent.keyboard("{Home}");
+    await userEvent.keyboard("{Home}{ArrowDown}");
     expect(profile).toHaveFocus();
     await userEvent.keyboard("{Enter}");
     expect(screen.getByText("My profile route")).toBeInTheDocument();
