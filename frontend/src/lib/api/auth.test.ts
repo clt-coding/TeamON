@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { getMe, loginWithPassword, logout, refresh, register, startEmailAuth, verifyEmailCode } from "./auth";
+import { deleteAccount, getMe, loginWithPassword, logout, refresh, register, startEmailAuth, verifyEmailCode } from "./auth";
 import { API_URL, apiCall, getAccessToken, setAccessToken } from "./client";
 import { fetchCall, jsonResponse, mockFetch } from "./testUtils";
 import type { AuthResponse, User } from "./types";
@@ -155,6 +155,40 @@ describe("logout", () => {
     mockFetch(new TypeError("Failed to fetch"));
 
     await expect(logout()).rejects.toMatchObject({ code: "network_error" });
+    expect(getAccessToken()).toBeNull();
+  });
+});
+
+describe("deleteAccount", () => {
+  it("deletes the account and forgets the token", async () => {
+    setAccessToken("tok");
+    const fetch = mockFetch(jsonResponse(204));
+
+    await expect(deleteAccount()).resolves.toBeUndefined();
+
+    const call = fetchCall(fetch);
+    expect(call.url).toBe(`${API_URL}/api/v1/me`);
+    expect(call.method).toBe("DELETE");
+    expect(call.headers.Authorization).toBe("Bearer tok");
+    expect(getAccessToken()).toBeNull();
+  });
+
+  it("stays signed in when it fails", async () => {
+    setAccessToken("tok");
+    mockFetch(jsonResponse(500, { error: "something went wrong", code: "internal_error" }));
+
+    await expect(deleteAccount()).rejects.toMatchObject({ code: "internal_error" });
+    expect(getAccessToken()).toBe("tok");
+  });
+
+  it("is signed out when the account is already gone", async () => {
+    setAccessToken("tok");
+    mockFetch(
+      jsonResponse(401, { error: "access token is invalid or expired", code: "invalid_token" }),
+      jsonResponse(401, { error: "session expired", code: "invalid_session" }),
+    );
+
+    await expect(deleteAccount()).rejects.toMatchObject({ code: "invalid_token" });
     expect(getAccessToken()).toBeNull();
   });
 });

@@ -1,15 +1,16 @@
 import { createContext } from "react";
+import { PRESENCE_TIMING } from "../../lib/api";
 import type { UserStatus } from "../../types";
 
-export const STATUS_STORAGE_KEY = "teamon.status";
 /** Online switches to idle after this long without activity. */
-export const IDLE_AFTER_MS = 5 * 60 * 1000;
+export const IDLE_AFTER_MS = PRESENCE_TIMING.idleAfterMs;
 
 export interface StatusContextValue {
-  /** What others see: the picked status, or idle after inactivity. */
+  /** The picked status, or idle after inactivity. Others see invisible as offline. */
   status: UserStatus;
   /** The status the user picked by hand. */
   selectedStatus: UserStatus;
+  /** Picks a status and saves it. */
   setStatus: (status: UserStatus) => void;
 }
 

@@ -1,9 +1,14 @@
 package middleware
 
 import (
+	"bytes"
+	"context"
 	"encoding/json"
+	"errors"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	gojwt "github.com/golang-jwt/jwt/v5"
@@ -21,6 +26,19 @@ type fakeParser struct {
 func (f *fakeParser) Parse(token string) (*jwt.Claims, error) {
 	f.got = token
 	return f.claims, f.err
+}
+
+type fakeSessions struct {
+	active            bool
+	err               error
+	calls             int
+	sessionID, userID string
+}
+
+func (f *fakeSessions) IsActive(_ context.Context, sessionID, userID string) (bool, error) {
+	f.calls++
+	f.sessionID, f.userID = sessionID, userID
+	return f.active, f.err
 }
 
 func errorCode(t *testing.T, w *httptest.ResponseRecorder) string {
@@ -48,10 +66,14 @@ func TestAuthenticate(t *testing.T) {
 	r := httptest.NewRequest(http.MethodGet, "/", nil)
 	r.Header.Set("Authorization", "Bearer the-token")
 	w := httptest.NewRecorder()
-	Authenticate(parser)(next).ServeHTTP(w, r)
+	sessions := &fakeSessions{active: true}
+	Authenticate(parser, sessions, slog.New(slog.DiscardHandler))(next).ServeHTTP(w, r)
 
 	if w.Code != http.StatusTeapot || parser.got != "the-token" {
 		t.Fatalf("status = %d, parsed %q", w.Code, parser.got)
+	}
+	if sessions.sessionID != "session-1" || sessions.userID != "user-1" {
+		t.Errorf("checked session %q of %q", sessions.sessionID, sessions.userID)
 	}
 	want := httpx.Auth{UserID: "user-1", SessionID: "session-1", RegistrationComplete: true}
 	if !ok || got != want {
@@ -78,10 +100,44 @@ func TestAuthenticateRejects(t *testing.T) {
 				r.Header.Set("Authorization", tt.header)
 			}
 			w := httptest.NewRecorder()
-			Authenticate(&fakeParser{err: tt.parseErr})(next).ServeHTTP(w, r)
+			sessions := &fakeSessions{active: true}
+			Authenticate(&fakeParser{err: tt.parseErr}, sessions, slog.New(slog.DiscardHandler))(next).ServeHTTP(w, r)
 
-			if called || w.Code != http.StatusUnauthorized || errorCode(t, w) != tt.code {
+			if called || sessions.calls != 0 || w.Code != http.StatusUnauthorized || errorCode(t, w) != tt.code {
 				t.Errorf("called=%v status=%d body=%s", called, w.Code, w.Body)
+			}
+		})
+	}
+}
+
+// A valid access token of a session that has ended: signed out, or its
+// account deleted.
+func TestAuthenticateChecksTheSession(t *testing.T) {
+	tests := []struct {
+		name     string
+		sessions *fakeSessions
+		status   int
+		code     string
+	}{
+		{"session ended", &fakeSessions{active: false}, http.StatusUnauthorized, "invalid_token"},
+		{"database error", &fakeSessions{active: true, err: errors.New("db down")}, http.StatusInternalServerError, "internal_error"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			called := false
+			next := http.HandlerFunc(func(http.ResponseWriter, *http.Request) { called = true })
+			parser := &fakeParser{claims: &jwt.Claims{SessionID: "s", RegisteredClaims: gojwt.RegisteredClaims{Subject: "u"}}}
+			var logs bytes.Buffer
+			r := httptest.NewRequest(http.MethodGet, "/", nil)
+			r.Header.Set("Authorization", "Bearer token")
+			w := httptest.NewRecorder()
+			Authenticate(parser, tt.sessions, slog.New(slog.NewTextHandler(&logs, nil)))(next).ServeHTTP(w, r)
+
+			if called || w.Code != tt.status || errorCode(t, w) != tt.code {
+				t.Errorf("called=%v status=%d body=%s", called, w.Code, w.Body)
+			}
+			if tt.sessions.err != nil && (!strings.Contains(logs.String(), "db down") || strings.Contains(w.Body.String(), "db down")) {
+				t.Errorf("the error must be logged, not returned: logs %q, body %s", logs.String(), w.Body)
 			}
 		})
 	}

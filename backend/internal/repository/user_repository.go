@@ -111,6 +111,20 @@ func (r *UserRepository) RecordFailedLogin(ctx context.Context, id string, maxAt
 	return err
 }
 
+// Delete removes a user for good. Everything that belongs to them goes with
+// the row (profile with the Discord tag, avatar, sessions, listings,
+// applications, chat messages…: on delete cascade). Sign-in codes are linked
+// only by email, so they are deleted here too, in the same statement.
+// Deleting a user who is already gone is not an error.
+func (r *UserRepository) Delete(ctx context.Context, id string) error {
+	_, err := r.db.Exec(ctx, `
+		with deleted as (
+			delete from users where id = $1 returning email
+		)
+		delete from otp_codes where email in (select email from deleted)`, id)
+	return err
+}
+
 // RecordSuccessfulLogin sets last_login_at and clears failed attempts and any
 // lock. Signing in with an email code also proves the account is the user's,
 // so it unlocks password sign-in too.

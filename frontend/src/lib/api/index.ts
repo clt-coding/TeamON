@@ -1,6 +1,15 @@
 export { API_URL, ApiError, apiCall, apiUrl, getAccessToken, setAccessToken } from "./client";
 export type { ApiCallOptions, HttpMethod } from "./client";
-export { getMe, loginWithPassword, logout, refresh, register, startEmailAuth, verifyEmailCode } from "./auth";
+export {
+  deleteAccount,
+  getMe,
+  loginWithPassword,
+  logout,
+  refresh,
+  register,
+  startEmailAuth,
+  verifyEmailCode,
+} from "./auth";
 export type { RegisterInput } from "./auth";
 export { AVATAR_LIMITS, deleteAvatar, uploadAvatar } from "./avatar";
 export type { AvatarCrop } from "./avatar";
@@ -16,6 +25,7 @@ export {
   toListingInput,
   updateListing,
 } from "./listings";
+export { PRESENCE_TIMING, sendHeartbeat, setPresenceStatus } from "./presence";
 export {
   PROFILE_LIMITS,
   getMyProfile,
@@ -32,7 +42,9 @@ export {
   LISTING_TYPES,
   LOL_POSITIONS,
   LOL_RANKS,
+  PLAYER_STATUSES,
   PLAY_STYLES,
+  PRESENCE_STATUSES,
   VOICE_CHAT_PREFS,
 } from "./types";
 export type {
@@ -53,7 +65,10 @@ export type {
   LolRank,
   MyListingFilters,
   PlayerProfile,
+  PlayerStatus,
   PlayStyle,
+  Presence,
+  PresenceStatus,
   ProfileInput,
   PublicPlayerProfile,
   User,

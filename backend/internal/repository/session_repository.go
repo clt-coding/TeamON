@@ -50,11 +50,29 @@ func (r *SessionRepository) Rotate(ctx context.Context, oldHash, newHash string)
 	return &s, nil
 }
 
-// RevokeByTokenHash signs a session out. Unknown or already revoked tokens
-// are ignored.
+// IsActive reports whether the user's session still exists and is neither
+// signed out nor expired. The session of a deleted account doesn't exist.
+func (r *SessionRepository) IsActive(ctx context.Context, sessionID, userID string) (bool, error) {
+	var active bool
+	err := r.db.QueryRow(ctx, `
+		select exists (
+		  select 1 from sessions
+		  where id = $1 and user_id = $2 and revoked_at is null and expires_at > now()
+		)`, sessionID, userID).Scan(&active)
+	return active, err
+}
+
+// RevokeByTokenHash signs a session out and shows its user offline right
+// away (if they are signed in on another device too, its next heartbeat shows
+// them online again). Unknown or already revoked tokens are ignored.
 func (r *SessionRepository) RevokeByTokenHash(ctx context.Context, tokenHash string) error {
 	_, err := r.db.Exec(ctx, `
-		update sessions set revoked_at = now()
-		where token_hash = $1 and revoked_at is null`, tokenHash)
+		with revoked as (
+			update sessions set revoked_at = now()
+			where token_hash = $1 and revoked_at is null
+			returning user_id
+		)
+		update users set last_seen_at = null, is_idle = false
+		where id in (select user_id from revoked)`, tokenHash)
 	return err
 }

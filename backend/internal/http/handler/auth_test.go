@@ -30,6 +30,7 @@ type fakeAuth struct {
 	register service.RegisterInput
 	token    string
 	meID     string
+	deleted  string
 }
 
 func (f *fakeAuth) StartEmailAuth(_ context.Context, in service.StartEmailInput) error {
@@ -65,6 +66,11 @@ func (f *fakeAuth) Logout(_ context.Context, token string) error {
 func (f *fakeAuth) Me(_ context.Context, id string) (*domain.User, error) {
 	f.meID = id
 	return f.user, f.err
+}
+
+func (f *fakeAuth) DeleteAccount(_ context.Context, id string) error {
+	f.deleted = id
+	return f.err
 }
 
 var (
@@ -287,9 +293,33 @@ func TestMe(t *testing.T) {
 	}
 }
 
+func TestDeleteMe(t *testing.T) {
+	svc := &fakeAuth{}
+	h, _ := newHandler(svc, AuthOptions{SecureCookies: true})
+	me := signedIn(httpx.Auth{UserID: "user-1"}) // an unfinished sign-up can be deleted too
+
+	w := do(h.DeleteMe, http.MethodDelete, "", me)
+
+	if w.Code != http.StatusNoContent || w.Body.Len() != 0 || svc.deleted != "user-1" {
+		t.Fatalf("status = %d, body %s, deleted %q", w.Code, w.Body, svc.deleted)
+	}
+	if c := refreshCookie(t, w); c.MaxAge >= 0 || c.Value != "" || c.Path != refreshCookiePath {
+		t.Errorf("cookie = %+v, want it deleted", c)
+	}
+
+	svc.err = errors.New("db down")
+	w = do(h.DeleteMe, http.MethodDelete, "", me)
+	if w.Code != http.StatusInternalServerError || strings.Contains(w.Body.String(), "db down") {
+		t.Errorf("status = %d, body %s; want a generic 500", w.Code, w.Body)
+	}
+	if len(w.Result().Cookies()) != 0 {
+		t.Error("nothing was deleted, so the user must stay signed in")
+	}
+}
+
 func TestSignedInEndpointsWithoutAuth(t *testing.T) {
 	h, _ := newHandler(&fakeAuth{}, AuthOptions{})
-	for name, fn := range map[string]http.HandlerFunc{"register": h.Register, "me": h.Me} {
+	for name, fn := range map[string]http.HandlerFunc{"register": h.Register, "me": h.Me, "delete me": h.DeleteMe} {
 		w := do(fn, http.MethodPost, `{}`)
 		if w.Code != http.StatusUnauthorized || decode[httpx.ErrorBody](t, w).Code != "unauthorized" {
 			t.Errorf("%s: status = %d, body %s", name, w.Code, w.Body)

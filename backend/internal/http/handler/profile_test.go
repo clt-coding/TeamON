@@ -55,7 +55,9 @@ func fullProfile() *domain.Profile {
 		Positions: []string{"MID", "TOP"}, Languages: []string{"PL", "EN"}, Gender: "FEMALE",
 		Age: intPtr(21), YearsPlaying: intPtr(3), VoiceChatPref: "VOICE", PlayStyle: "TRYHARD", LookingNow: true,
 		Bio: strPtr("hej"), FavoriteChampions: []string{"Lux"}, Interests: []string{"Anime"},
-		AvatarID: strPtr("8b6f0d2e-0000-4000-8000-0000000000aa"), CreatedAt: at, UpdatedAt: at.Add(time.Hour),
+		AvatarID:  strPtr("8b6f0d2e-0000-4000-8000-0000000000aa"),
+		Presence:  domain.Presence{Chosen: domain.StatusInvisible, Connected: true},
+		CreatedAt: at, UpdatedAt: at.Add(time.Hour),
 	}
 }
 
@@ -118,6 +120,7 @@ func TestGetMineIncludesDiscord(t *testing.T) {
 		"rank": "GOLD", "rankDivision": 2.0, "positions": []any{"MID", "TOP"}, "languages": []any{"PL", "EN"},
 		"gender": "FEMALE", "age": 21.0, "yearsPlaying": 3.0, "voiceChat": "VOICE", "playStyle": "TRYHARD",
 		"lookingNow": true, "bio": "hej", "favoriteChampions": []any{"Lux"}, "interests": []any{"Anime"},
+		"status": "OFFLINE", "presenceStatus": "INVISIBLE",
 		"avatarUrl": "/api/v1/avatars/8b6f0d2e-0000-4000-8000-0000000000aa", "createdAt": "2026-12-09T14:00:00Z", "updatedAt": "2026-12-09T15:00:00Z",
 	}
 	if !reflect.DeepEqual(body["profile"], want) {
@@ -234,11 +237,16 @@ func TestGetPlayerHidesDiscord(t *testing.T) {
 		t.Fatalf("status = %d, looked up %q", status, svc.gotUsername)
 	}
 	profile := body["profile"].(map[string]any)
-	if _, ok := profile["discord"]; ok {
-		t.Errorf("public profile has a discord key: %v", profile)
+	for _, private := range []string{"discord", "presenceStatus"} {
+		if _, ok := profile[private]; ok {
+			t.Errorf("public profile has a %s key: %v", private, profile)
+		}
 	}
-	if profile["username"] != "nyxie" || profile["rank"] != "GOLD" || profile["lookingNow"] != true || len(profile) != 20 {
-		t.Errorf("profile = %v (%d keys), want all 20 public fields", profile, len(profile))
+	if profile["status"] != "OFFLINE" {
+		t.Errorf("status of an invisible player = %v, want OFFLINE", profile["status"])
+	}
+	if profile["username"] != "nyxie" || profile["rank"] != "GOLD" || profile["lookingNow"] != true || len(profile) != 21 {
+		t.Errorf("profile = %v (%d keys), want all 21 public fields", profile, len(profile))
 	}
 }
 

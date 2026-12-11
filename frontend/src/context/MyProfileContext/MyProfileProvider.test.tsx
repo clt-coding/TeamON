@@ -2,10 +2,10 @@ import { act, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { API_URL } from "../../lib/api";
-import { fetchCall, jsonResponse, mockFetch } from "../../lib/api/testUtils";
+import { jsonResponse } from "../../lib/api/testUtils";
 import { renderWithProviders } from "../../test/renderWithProviders";
 import { SignIn } from "../../test/SignIn";
-import { testProfile } from "../../test/session";
+import { mockApi, testProfile } from "../../test/session";
 import type { ProfileEdits } from "../../lib/profile";
 import { useMyProfile } from "./useMyProfile";
 
@@ -47,6 +47,10 @@ async function renderSignedIn() {
   );
 }
 
+/** The [url, init] of the first call with this method to this path. */
+const call = (fetch: ReturnType<typeof mockApi>, method: string, path: string) =>
+  fetch.mock.calls.find(([url, init]) => String(url) === `${API_URL}${path}` && (init?.method ?? "GET") === method);
+
 afterEach(() => vi.unstubAllGlobals());
 
 describe("MyProfileProvider", () => {
@@ -56,42 +60,42 @@ describe("MyProfileProvider", () => {
   });
 
   it("loads the signed-in player's profile", async () => {
-    const fetch = mockFetch(jsonResponse(200, { profile: testProfile }));
+    const fetch = mockApi();
     await renderSignedIn();
     expect(await screen.findByText("ready:kasia_top:Gold II:/avatar-placeholder.svg")).toBeInTheDocument();
-    expect(fetchCall(fetch).url).toBe(`${API_URL}/api/v1/me/profile`);
+    expect(call(fetch, "GET", "/api/v1/me/profile")).toBeDefined();
   });
 
   it("falls back to the account when the profile can't be loaded", async () => {
-    mockFetch(jsonResponse(500, { error: "x", code: "internal_error" }));
+    mockApi({ "GET /api/v1/me/profile": () => jsonResponse(500, { error: "x", code: "internal_error" }) });
     await renderSignedIn();
     expect(await screen.findByText("error:kasia_top:Unranked:/avatar-placeholder.svg")).toBeInTheDocument();
   });
 
   it("saves the edits to the API and shows the saved profile", async () => {
     const saved = { ...testProfile, bio: "Nowy opis", rank: "IRON", rankDivision: 1, positions: ["SUPPORT"] };
-    const fetch = mockFetch(jsonResponse(200, { profile: testProfile }), jsonResponse(200, { profile: saved }));
+    const fetch = mockApi({ "PUT /api/v1/me/profile": () => jsonResponse(200, { profile: saved }) });
     await renderSignedIn();
     await userEvent.click(await screen.findByRole("button", { name: "save" }));
     expect(await screen.findByText(/^ready:kasia_top:Iron I:/)).toBeInTheDocument();
 
-    const put = fetchCall(fetch, 1);
-    expect(put.url).toBe(`${API_URL}/api/v1/me/profile`);
-    expect(put.method).toBe("PUT");
-    expect(put.body).toMatchObject({ discord: "kasia", bio: "Nowy opis", voiceChat: "VOICE" });
+    const put = call(fetch, "PUT", "/api/v1/me/profile");
+    expect(JSON.parse(String(put?.[1]?.body))).toMatchObject({ discord: "kasia", bio: "Nowy opis", voiceChat: "VOICE" });
   });
 
   it("removes the photo through the API", async () => {
     const withPhoto = { ...testProfile, avatarUrl: "/api/v1/avatars/a1" };
-    const fetch = mockFetch(
-      jsonResponse(200, { profile: withPhoto }),
-      jsonResponse(200, { profile: withPhoto }),
-      jsonResponse(204),
+    const fetch = mockApi(
+      {
+        "PUT /api/v1/me/profile": () => jsonResponse(200, { profile: withPhoto }),
+        "DELETE /api/v1/me/avatar": () => jsonResponse(204),
+      },
+      withPhoto,
     );
     await renderSignedIn();
     expect(await screen.findByText(`ready:kasia_top:Gold II:${API_URL}/api/v1/avatars/a1`)).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "remove photo" }));
     expect(await screen.findByText("ready:kasia_top:Gold II:/avatar-placeholder.svg")).toBeInTheDocument();
-    expect(fetchCall(fetch, 2)).toMatchObject({ url: `${API_URL}/api/v1/me/avatar`, method: "DELETE" });
+    expect(call(fetch, "DELETE", "/api/v1/me/avatar")).toBeDefined();
   });
 });

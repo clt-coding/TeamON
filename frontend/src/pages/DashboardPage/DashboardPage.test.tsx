@@ -53,9 +53,14 @@ const cardHeadings = () =>
 
 afterEach(() => vi.unstubAllGlobals());
 
-async function renderDashboard(state?: unknown, shown: Listing[] = listings) {
+async function renderDashboard(
+  state?: unknown,
+  shown: Listing[] = listings,
+  routes: Parameters<typeof mockApi>[0] = {},
+) {
   const fetch = mockApi({
     "GET /api/v1/listings": () => jsonResponse(200, { listings: shown, nextCursor: null }),
+    ...routes,
   });
   renderWithProviders(<DashboardPage />, {
     restoreSession: true,
@@ -72,6 +77,28 @@ describe("DashboardPage", () => {
     expect(cardHeadings().sort()).toEqual(["brix", "kasia_top", "zoria"]);
     expect(screen.getByText("3 DOSTĘPNYCH GRACZY")).toBeInTheDocument();
     expect(fetch.mock.calls.some(([url]) => String(url).includes("/api/v1/listings?"))).toBe(true);
+  });
+
+  it("shows who is online", async () => {
+    await renderDashboard(undefined, [
+      { ...brix, author: { ...brix.author, status: "DND" } },
+      { ...zoria, author: { ...zoria.author, status: "OFFLINE" } },
+    ]);
+    const card = (name: string) => within(screen.getByRole("button", { name: new RegExp(name) }));
+    expect(card("brix").getByRole("img", { name: "Online" })).toBeInTheDocument();
+    expect(card("zoria").getByRole("img", { name: "Offline" })).toBeInTheDocument();
+  });
+
+  it.each([
+    ["ONLINE", "Online"],
+    ["INVISIBLE", "Offline"],
+  ] as const)("shows my own listing by my current status: %s as %s", async (presenceStatus, label) => {
+    // The listing was loaded before the first heartbeat, so it still says offline.
+    const mine = { ...kasia, author: { ...kasia.author, status: "OFFLINE" as const } };
+    await renderDashboard(undefined, [mine], {
+      "POST /api/v1/me/heartbeat": () => jsonResponse(200, { status: "ONLINE", presenceStatus }),
+    });
+    expect(await screen.findByRole("img", { name: label })).toBeInTheDocument();
   });
 
   it("shows no listings while signed out", () => {

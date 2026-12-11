@@ -40,9 +40,10 @@ Values are fixed at build time, so for a deploy `VITE_API_URL` is a Cloudflare *
 Everything goes through `src/lib/api` (import from `src/lib/api`, not from the files inside):
 
 - `apiCall<T>(path, { method, body, auth, signal })` sends JSON (or `FormData` as it is) with the refresh cookie (`credentials: "include"`) and the access token, and throws `ApiError` (`status`, `code`, `message`, and `field` for `invalid_field`) on failure. Branch on `code`, e.g. `invalid_code`, `rate_limited`, `network_error`.
-- One function per endpoint: `startEmailAuth`, `verifyEmailCode`, `loginWithPassword`, `register`, `refresh`, `logout`, `getMe`, `getHealth`, `getMyProfile`, `updateMyProfile`, `getPlayerProfile`, `uploadAvatar`, `deleteAvatar`, `listListings`, `listMyListings`, `getListing`, `createListing`, `updateListing`, `closeListing`, `deleteListing`. New endpoints get their own file next to them and are exported from `index.ts`.
+- One function per endpoint: `startEmailAuth`, `verifyEmailCode`, `loginWithPassword`, `register`, `refresh`, `logout`, `getMe`, `deleteAccount`, `getHealth`, `sendHeartbeat`, `setPresenceStatus`, `getMyProfile`, `updateMyProfile`, `getPlayerProfile`, `uploadAvatar`, `deleteAvatar`, `listListings`, `listMyListings`, `getListing`, `createListing`, `updateListing`, `closeListing`, `deleteListing`. New endpoints get their own file next to them and are exported from `index.ts`.
 - For profile forms: `toProfileInput(profile)` (the editable fields, or the defaults for `null`), `PROFILE_LIMITS` (the API's limits), `rankHasDivision(rank)`, and the allowed values `LOL_RANKS`, `LOL_POSITIONS`, `GENDERS`, `VOICE_CHAT_PREFS`, `PLAY_STYLES`.
 - For listing forms and filters: `toListingInput(listing)`, `LISTING_LIMITS`, and `LISTING_TYPES`, `GAME_MODES`, `COMMITMENTS`, `LISTING_STATUSES`. For avatars: `AVATAR_LIMITS` (size, accepted types for `<input accept>`).
+- For the status: `PRESENCE_TIMING` (how often to send a heartbeat, when a player counts as idle), `PRESENCE_STATUSES` (what a player can pick) and `PLAYER_STATUSES` (what others see).
 - `avatarUrl` (in profiles and in every listing's `author`) is already a full URL: put it straight into `<img src>`; `null` means no avatar.
 
 The access token is kept only in memory. On app start call `refresh()`: it restores the session from the httpOnly refresh cookie, or throws `invalid_session` when the user is signed out. An expired access token is refreshed automatically once per request.
@@ -111,6 +112,19 @@ const mine = await listMyListings({ status: ["ACTIVE"] });
 ```
 
 `updateListing(id, input)` replaces every field (`not_owner`, `listing_closed`), `closeListing(id)` keeps the listing visible as `CLOSED`, `deleteListing(id)` removes it. A listing's `author` is the public profile, without `discord`.
+
+Player status: every profile and every listing's `author` has `status` (`ONLINE`, `AWAY`, `DND` or `OFFLINE`), which is what to show. While the player is signed in and the app is open, `StatusProvider` (`src/context/StatusContext`) sends a heartbeat every minute and whenever they become idle or active again; without heartbeats they look offline. It also loads and saves the status picked in the profile menu. In components use `useMyStatus()`; the functions below are for the provider:
+
+```ts
+import { sendHeartbeat, setPresenceStatus } from "../lib/api";
+
+const { presenceStatus } = await sendHeartbeat(false); // also tells the status picked last time
+await setPresenceStatus("INVISIBLE"); // others now see OFFLINE
+```
+
+`presenceStatus` (`ONLINE`, `AWAY`, `DND` or `INVISIBLE`) is what the player picked (the status menu calls `AWAY` "idle"; `lib/status` maps the names). It's private, so only `getMyProfile` and the two functions above return it.
+
+Deleting the account: `deleteAccount()` removes everything for good and signs the user out on every device, so ask for a confirmation first. Afterwards clear the signed-in user, as after `logout()`. No page uses it yet.
 
 The full list of endpoints, field rules and error codes is in [backend/README.md](../backend/README.md#endpoints).
 

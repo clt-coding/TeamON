@@ -1,7 +1,7 @@
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import App from "./App";
-import { jsonResponse, mockFetch } from "./lib/api/testUtils";
+import { jsonResponse } from "./lib/api/testUtils";
 import { renderWithProviders } from "./test/renderWithProviders";
 import { SignIn } from "./test/SignIn";
 import { mockApi, testListing, testProfile } from "./test/session";
@@ -49,7 +49,7 @@ describe("App routing", () => {
   });
 
   it("opens the signed-in player's own profile from the profile menu", async () => {
-    mockFetch(jsonResponse(200, { profile: testProfile }));
+    mockApi();
     renderWithProviders(
       <>
         <SignIn />

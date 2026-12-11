@@ -3,7 +3,6 @@ import userEvent from "@testing-library/user-event";
 import { Route, Routes } from "react-router";
 import { jsonResponse, mockFetch } from "../../../lib/api/testUtils";
 import { renderWithProviders } from "../../../test/renderWithProviders";
-import { STATUS_STORAGE_KEY } from "../../../context/StatusContext";
 import { mockApi, testProfile } from "../../../test/session";
 import { SignIn } from "../../../test/SignIn";
 import { Topbar } from "./Topbar";
@@ -14,6 +13,10 @@ function renderSignedIn(language?: "EN") {
   const fetch = mockApi({
     "GET /api/v1/me/profile": () => jsonResponse(200, { profile: testProfile }),
     "POST /api/v1/auth/logout": () => jsonResponse(204),
+    "PUT /api/v1/me/status": (init) => {
+      const { status } = JSON.parse(String(init.body));
+      return jsonResponse(200, { status, presenceStatus: status });
+    },
   });
   renderWithProviders(
     <>
@@ -29,6 +32,12 @@ function renderSignedIn(language?: "EN") {
   );
   return fetch;
 }
+
+/** The statuses saved through the API. */
+const savedStatuses = (fetch: ReturnType<typeof mockApi>) =>
+  fetch.mock.calls
+    .filter(([url]) => String(url).endsWith("/api/v1/me/status"))
+    .map(([, init]) => JSON.parse(String(init?.body)).status);
 
 async function openMenu() {
   const trigger = await screen.findByRole("button", { name: "Menu profilu: kasia_top" });
@@ -92,8 +101,8 @@ describe("Topbar", () => {
     expect(within(submenu).getByRole("separator")).toBeInTheDocument();
   });
 
-  it("changes the status right away and remembers it", async () => {
-    renderSignedIn();
+  it("changes the status right away and saves it", async () => {
+    const fetch = renderSignedIn();
     const trigger = await openMenu();
     await userEvent.click(screen.getByRole("menuitem", { name: /Zmień status/ }));
     await userEvent.click(screen.getByRole("menuitemradio", { name: /Nie przeszkadzać/ }));
@@ -101,7 +110,7 @@ describe("Topbar", () => {
     expect(screen.queryByRole("menu")).not.toBeInTheDocument();
     expect(trigger.querySelector('[data-status="dnd"]')).toBeInTheDocument();
     expect(trigger.querySelector('[title="Nie przeszkadzać"]')).toBeInTheDocument();
-    expect(localStorage.getItem(STATUS_STORAGE_KEY)).toBe("dnd");
+    expect(savedStatuses(fetch)).toEqual(["DND"]);
 
     await userEvent.click(trigger);
     expect(screen.getByRole("menuitem", { name: "Zmień status: Nie przeszkadzać" })).toBeInTheDocument();
@@ -119,7 +128,7 @@ describe("Topbar", () => {
   });
 
   it("works the status sub-menu with the keyboard", async () => {
-    renderSignedIn();
+    const fetch = renderSignedIn();
     await openMenu();
     const statusItem = screen.getByRole("menuitem", { name: /Zmień status/ });
     expect(statusItem).toHaveFocus();
@@ -136,7 +145,7 @@ describe("Topbar", () => {
 
     await userEvent.keyboard("{ArrowRight}{ArrowDown}{Enter}");
     expect(screen.queryByRole("menu")).not.toBeInTheDocument();
-    expect(localStorage.getItem(STATUS_STORAGE_KEY)).toBe("idle");
+    expect(savedStatuses(fetch)).toEqual(["AWAY"]);
   });
 
   it("goes to my profile from the menu and closes it", async () => {

@@ -24,6 +24,7 @@ type AuthService interface {
 	Refresh(ctx context.Context, refreshToken string) (*service.AuthResult, error)
 	Logout(ctx context.Context, refreshToken string) error
 	Me(ctx context.Context, userID string) (*domain.User, error)
+	DeleteAccount(ctx context.Context, userID string) error
 }
 
 const (
@@ -196,6 +197,21 @@ func (h *Auth) Me(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	httpx.WriteJSON(w, http.StatusOK, map[string]userJSON{"user": toUserJSON(user)})
+}
+
+// DeleteMe handles DELETE /api/v1/me: deletes the signed-in user's account
+// and all their data, for good.
+func (h *Auth) DeleteMe(w http.ResponseWriter, r *http.Request) {
+	userID, ok := signedInUser(w, r)
+	if !ok {
+		return
+	}
+	if err := h.svc.DeleteAccount(r.Context(), userID); err != nil {
+		h.writeError(w, r, err)
+		return
+	}
+	h.clearRefreshCookie(w)
+	w.WriteHeader(http.StatusNoContent)
 }
 
 // --- responses ---------------------------------------------------------------

@@ -32,6 +32,7 @@ const author: PublicPlayerProfile = {
   favoriteChampions: ["Lux"],
   interests: [],
   avatarUrl: "/api/v1/avatars/av1",
+  status: "ONLINE",
   createdAt: "2026-12-09T14:00:00Z",
   updatedAt: "2026-12-09T14:00:00Z",
 };

@@ -84,5 +84,16 @@ export async function getMe(): Promise<User> {
   return res.user;
 }
 
+/**
+ * Deletes the signed-in user's account and all their data (profile, avatar,
+ * listings, messages…) for good, and signs them out on every device. Ask
+ * them to confirm first. When it fails, nothing is deleted and they stay
+ * signed in.
+ */
+export async function deleteAccount(): Promise<void> {
+  await apiCall("/api/v1/me", { method: "DELETE" });
+  setAccessToken(null);
+}
+
 // apiCall refreshes expired access tokens with this.
 setRefreshHandler(refresh);

@@ -424,6 +424,7 @@ func TestRefreshErrors(t *testing.T) {
 		{name: "no randomness", setup: func(e *testEnv) { e.svc.random = failingReader{} }, wantErr: errBoom},
 		{name: "unknown or expired session", setup: func(e *testEnv) { e.sessions.rotateErr = domain.ErrNotFound }, wantErr: domain.ErrInvalidSession},
 		{name: "rotate fails", setup: func(e *testEnv) { e.sessions.rotateErr = errBoom }, wantErr: errBoom},
+		{name: "account just deleted", setup: func(e *testEnv) { e.users.getErr = domain.ErrNotFound }, wantErr: domain.ErrInvalidSession},
 		{name: "user lookup fails", setup: func(e *testEnv) { e.users.getErr = errBoom }, wantErr: errBoom},
 		{name: "token fails", setup: func(e *testEnv) { e.tokens.err = errBoom }, wantErr: errBoom},
 	}
@@ -464,6 +465,17 @@ func TestMe(t *testing.T) {
 	u, err := e.svc.Me(context.Background(), "user-1")
 	if err != nil || u.ID != "user-1" {
 		t.Errorf("Me() = %+v, %v", u, err)
+	}
+}
+
+func TestDeleteAccount(t *testing.T) {
+	e := newTestEnv()
+	if err := e.svc.DeleteAccount(context.Background(), "user-1"); err != nil || e.users.deletedID != "user-1" {
+		t.Errorf("DeleteAccount() = %v, deleted %q", err, e.users.deletedID)
+	}
+	e.users.deleteErr = errBoom
+	if err := e.svc.DeleteAccount(context.Background(), "user-1"); !errors.Is(err, errBoom) {
+		t.Errorf("DeleteAccount() error = %v, want errBoom", err)
 	}
 }
 

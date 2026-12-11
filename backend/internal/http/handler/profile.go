@@ -128,7 +128,7 @@ func (req profileRequest) toInput() domain.ProfileInput {
 }
 
 // publicProfileJSON is what every signed-in player may see. It must never
-// contain the Discord tag.
+// contain the Discord tag, or that the player is INVISIBLE.
 type publicProfileJSON struct {
 	UserID            string    `json:"userId"`
 	Username          *string   `json:"username"`
@@ -148,15 +148,17 @@ type publicProfileJSON struct {
 	FavoriteChampions []string  `json:"favoriteChampions"`
 	Interests         []string  `json:"interests"`
 	AvatarURL         *string   `json:"avatarUrl"`
+	Status            string    `json:"status"`
 	CreatedAt         time.Time `json:"createdAt"`
 	UpdatedAt         time.Time `json:"updatedAt"`
 }
 
 // ownProfileJSON is the owner's view of their profile: the public one plus
-// Discord.
+// Discord and the status they picked.
 type ownProfileJSON struct {
 	publicProfileJSON
-	Discord *string `json:"discord"`
+	Discord        *string `json:"discord"`
+	PresenceStatus string  `json:"presenceStatus"`
 }
 
 func toPublicProfileJSON(p *domain.Profile) publicProfileJSON {
@@ -179,13 +181,18 @@ func toPublicProfileJSON(p *domain.Profile) publicProfileJSON {
 		FavoriteChampions: nonNil(p.FavoriteChampions),
 		Interests:         nonNil(p.Interests),
 		AvatarURL:         avatarURL(p.AvatarID),
+		Status:            p.Presence.Status(),
 		CreatedAt:         p.CreatedAt,
 		UpdatedAt:         p.UpdatedAt,
 	}
 }
 
 func toOwnProfileJSON(p *domain.Profile) ownProfileJSON {
-	return ownProfileJSON{publicProfileJSON: toPublicProfileJSON(p), Discord: p.DiscordTag}
+	return ownProfileJSON{
+		publicProfileJSON: toPublicProfileJSON(p),
+		Discord:           p.DiscordTag,
+		PresenceStatus:    p.Presence.Chosen,
+	}
 }
 
 // avatarURL is the path of the avatar image, or nil without an avatar.

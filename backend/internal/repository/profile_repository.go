@@ -22,7 +22,7 @@ const profileTailColumns = `
 	p.riot_id, p.country_code, p.rank_tier::text, p.rank_division, p.preferred_roles::text[],
 	p.languages, p.gender::text, p.age, p.years_playing, p.voice_chat_pref::text,
 	p.play_style::text, p.looking_now, p.bio, p.favorite_champions, p.interests,
-	a.id::text, p.created_at, p.updated_at`
+	a.id::text, p.created_at, p.updated_at,` + presenceColumns
 
 const (
 	// The owner's view, with the Discord tag.
@@ -42,13 +42,13 @@ type scanner interface {
 
 // profileDest returns where to scan the profile columns.
 func profileDest(p *domain.Profile) []any {
-	return []any{
+	return append([]any{
 		&p.UserID, &p.Username, &p.DiscordTag,
 		&p.RiotID, &p.CountryCode, &p.RankTier, &p.RankDivision, &p.Positions,
 		&p.Languages, &p.Gender, &p.Age, &p.YearsPlaying, &p.VoiceChatPref,
 		&p.PlayStyle, &p.LookingNow, &p.Bio, &p.FavoriteChampions, &p.Interests,
 		&p.AvatarID, &p.CreatedAt, &p.UpdatedAt,
-	}
+	}, presenceDest(&p.Presence)...)
 }
 
 func scanProfile(row scanner) (*domain.Profile, error) {

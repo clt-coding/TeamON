@@ -12,7 +12,8 @@ import (
 
 // Profile is a player's gaming profile (player_profiles, 1:1 with users).
 // DiscordTag is PRIVATE: only the owner may see it (and, later, the other
-// side of an ACCEPTED application).
+// side of an ACCEPTED application). So is Presence.Chosen: others may see
+// only Presence.Status.
 type Profile struct {
 	UserID            string
 	Username          *string
@@ -33,6 +34,7 @@ type Profile struct {
 	FavoriteChampions []string
 	Interests         []string
 	AvatarID          *string // nil: no avatar
+	Presence          Presence
 	CreatedAt         time.Time
 	UpdatedAt         time.Time
 }
