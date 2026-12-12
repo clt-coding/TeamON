@@ -235,3 +235,90 @@ func TestListingDelete(t *testing.T) {
 		t.Errorf("Delete() of someone else's: error = %v, calls %v", err, store.calls)
 	}
 }
+
+// activeListing is a full ACTIVE listing of u1.
+func activeListing() *domain.Listing {
+	return &domain.Listing{
+		ID: listingID, Type: "TEAM", Title: "Szukamy junglera", Description: "Gramy wieczorami",
+		Roles: []string{"JUNGLE"}, Slots: 2, GameModes: []string{"FLEX"}, MinRank: strPtr("SILVER"), MaxRank: strPtr("GOLD"),
+		Languages: []string{"PL"}, Commitment: "PERMANENT", VoiceRequired: true, Status: "ACTIVE",
+		Author: domain.Profile{UserID: "u1"},
+	}
+}
+
+func TestListingPatch(t *testing.T) {
+	store := &fakeListings{listing: activeListing()}
+	p := domain.ListingPatch{
+		Title:   domain.Optional[string]{Set: true, Value: "  Nowy tytuł "},
+		Roles:   domain.Optional[[]string]{Set: true, Value: []string{"mid", "top"}},
+		MaxRank: domain.Optional[*string]{Set: true}, // null: no upper limit
+	}
+	got, err := NewListingService(store).Patch(context.Background(), "u1", listingID, p)
+	if err != nil || got != store.listing || store.gotID != listingID || store.gotUserID != "u1" {
+		t.Fatalf("Patch() = %v, %v; id %q user %q", got, err, store.gotID, store.gotUserID)
+	}
+	// Changed fields are cleaned, the others keep their values.
+	want := domain.ListingInput{
+		Type: "TEAM", Title: "Nowy tytuł", Description: "Gramy wieczorami", Roles: []string{"MID", "TOP"}, Slots: 2,
+		GameModes: []string{"FLEX"}, MinRank: strPtr("SILVER"), Languages: []string{"PL"}, Commitment: "PERMANENT",
+		VoiceRequired: true,
+	}
+	if !reflect.DeepEqual(*store.gotInput, want) {
+		t.Errorf("saved %+v\nwant  %+v", *store.gotInput, want)
+	}
+}
+
+func TestListingPatchEmpty(t *testing.T) {
+	store := &fakeListings{listing: activeListing()}
+	got, err := NewListingService(store).Patch(context.Background(), "u1", listingID, domain.ListingPatch{})
+	if err != nil || got != store.listing || slices.Contains(store.calls, "Update") {
+		t.Errorf("Patch({}) = %v, %v, calls %v", got, err, store.calls)
+	}
+}
+
+func TestListingPatchErrors(t *testing.T) {
+	var fe *domain.FieldError
+	isField := func(name string) func(error) bool {
+		return func(err error) bool { return errors.As(err, &fe) && fe.Field == name }
+	}
+	title := domain.ListingPatch{Title: domain.Optional[string]{Set: true, Value: "Nowy tytuł"}}
+	closed := activeListing()
+	closed.Status = "CLOSED"
+	someoneElses := activeListing()
+	someoneElses.Author.UserID = "u2"
+
+	tests := []struct {
+		name  string
+		store *fakeListings
+		id    string
+		p     domain.ListingPatch
+		check func(error) bool
+	}{
+		{"not a UUID", &fakeListings{}, "1", title, func(err error) bool { return errors.Is(err, domain.ErrNotFound) }},
+		{"unknown", &fakeListings{getErr: domain.ErrNotFound}, listingID, title, func(err error) bool { return errors.Is(err, domain.ErrNotFound) }},
+		{"someone else's", &fakeListings{listing: someoneElses}, listingID, title, func(err error) bool { return errors.Is(err, domain.ErrNotOwner) }},
+		{"closed", &fakeListings{listing: closed}, listingID, title, func(err error) bool { return errors.Is(err, domain.ErrListingClosed) }},
+		{"short title", &fakeListings{listing: activeListing()}, listingID,
+			domain.ListingPatch{Title: domain.Optional[string]{Set: true, Value: " a "}}, isField("title")},
+		{"no roles", &fakeListings{listing: activeListing()}, listingID,
+			domain.ListingPatch{Roles: domain.Optional[[]string]{Set: true, Value: []string{}}}, isField("roles")},
+		{"unknown game mode", &fakeListings{listing: activeListing()}, listingID,
+			domain.ListingPatch{GameModes: domain.Optional[[]string]{Set: true, Value: []string{"URF2"}}}, isField("gameModes")},
+		{"0 slots", &fakeListings{listing: activeListing()}, listingID,
+			domain.ListingPatch{Slots: domain.Optional[int]{Set: true, Value: 0}}, isField("slots")},
+		// The listing has 2 slots: a DUO needs slots 1 in the same patch.
+		{"DUO with the old 2 slots", &fakeListings{listing: activeListing()}, listingID,
+			domain.ListingPatch{Type: domain.Optional[string]{Set: true, Value: "DUO"}}, isField("slots")},
+		// The listing's maxRank is GOLD.
+		{"minRank above the old maxRank", &fakeListings{listing: activeListing()}, listingID,
+			domain.ListingPatch{MinRank: domain.Optional[*string]{Set: true, Value: strPtr("DIAMOND")}}, isField("maxRank")},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			_, err := NewListingService(tt.store).Patch(context.Background(), "u1", tt.id, tt.p)
+			if !tt.check(err) || slices.Contains(tt.store.calls, "Update") {
+				t.Errorf("Patch() error = %v, calls %v", err, tt.store.calls)
+			}
+		})
+	}
+}

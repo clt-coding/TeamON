@@ -4,7 +4,7 @@
  */
 import { apiCall } from "./client";
 import { withFullAvatarUrl } from "./profile";
-import type { Listing, ListingFilters, ListingInput, ListingPage, MyListingFilters } from "./types";
+import type { Listing, ListingFilters, ListingInput, ListingPage, ListingPatch, MyListingFilters } from "./types";
 
 /** The API's limits (backend/internal/domain/listing.go), for form validation. */
 export const LISTING_LIMITS = {
@@ -69,6 +69,23 @@ export async function updateListing(id: string, input: ListingInput, signal?: Ab
   return withFullAuthorAvatar(res.listing);
 }
 
+/**
+ * Changes only the given fields of the player's own active listing; the
+ * others keep their values. `{ maxRank: null }` removes a limit; null for any
+ * other field is invalid. Fields other than the editable ones (id, author,
+ * status…) are left out, because the API rejects them. Throws the same errors
+ * as updateListing; "invalid_field" (400) also when the change doesn't fit the
+ * fields that stay, e.g. type "DUO" on a listing with 2 slots needs `slots: 1`.
+ */
+export async function patchListing(id: string, changes: ListingPatch, signal?: AbortSignal): Promise<Listing> {
+  const res = await apiCall<{ listing: Listing }>(listingPath(id), {
+    method: "PATCH",
+    body: editableFields(changes),
+    signal,
+  });
+  return withFullAuthorAvatar(res.listing);
+}
+
 /** Closes the player's own listing (it stays visible, but can't be changed). */
 export async function closeListing(id: string, signal?: AbortSignal): Promise<Listing> {
   const res = await apiCall<{ listing: Listing }>(`${listingPath(id)}/close`, { method: "POST", signal });
@@ -113,6 +130,29 @@ export function toListingInput(listing: ListingInput | null): ListingInput {
     commitment: listing.commitment,
     voiceRequired: listing.voiceRequired,
   };
+}
+
+const EDITABLE_FIELDS = [
+  "type",
+  "title",
+  "description",
+  "roles",
+  "slots",
+  "gameModes",
+  "minRank",
+  "maxRank",
+  "languages",
+  "commitment",
+  "voiceRequired",
+] as const satisfies ReadonlyArray<keyof ListingInput>;
+
+/** Only the editable fields that are set (undefined ones are left out). */
+function editableFields(changes: ListingPatch): ListingPatch {
+  const out: Record<string, unknown> = {};
+  for (const key of EDITABLE_FIELDS) {
+    if (changes[key] !== undefined) out[key] = changes[key];
+  }
+  return out as ListingPatch;
 }
 
 function listingPath(id: string) {

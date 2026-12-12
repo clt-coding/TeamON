@@ -7,6 +7,7 @@ import {
   getListing,
   listListings,
   listMyListings,
+  patchListing,
   toListingInput,
   updateListing,
 } from "./listings";
@@ -197,6 +198,39 @@ describe("updateListing", () => {
   ])("throws %i %s", async (status, code) => {
     mockFetch(jsonResponse(status, { error: "nope", code }));
     await expect(updateListing(listing.id, input)).rejects.toMatchObject({ status, code });
+  });
+});
+
+describe("patchListing", () => {
+  it("PATCHes only the given fields, keeping null", async () => {
+    const fetch = mockFetch(jsonResponse(200, { listing }));
+
+    await expect(patchListing(listing.id, { title: "Nowy tytuł", maxRank: null })).resolves.toEqual(withFullAvatar);
+
+    const call = fetchCall(fetch);
+    expect(call.url).toBe(`${API_URL}/api/v1/listings/${listing.id}`);
+    expect(call.method).toBe("PATCH");
+    expect(call.body).toEqual({ title: "Nowy tytuł", maxRank: null });
+  });
+
+  it("leaves out undefined and non-editable fields", async () => {
+    const fetch = mockFetch(jsonResponse(200, { listing }));
+    const changes = { ...listing, title: undefined, slots: 3 };
+
+    await patchListing(listing.id, changes);
+
+    const expected: Partial<ListingInput> = { ...input, slots: 3 };
+    delete expected.title;
+    expect(fetchCall(fetch).body).toEqual(expected);
+  });
+
+  it.each([
+    [400, "invalid_field"],
+    [403, "not_owner"],
+    [409, "listing_closed"],
+  ])("throws %i %s", async (status, code) => {
+    mockFetch(jsonResponse(status, { error: "nope", code }));
+    await expect(patchListing(listing.id, { slots: 2 })).rejects.toMatchObject({ status, code });
   });
 });
 

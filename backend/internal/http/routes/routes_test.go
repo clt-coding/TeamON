@@ -115,6 +115,9 @@ func (listingStub) ListMine(context.Context, string, domain.ListingQuery) (*serv
 func (listingStub) Update(context.Context, string, string, domain.ListingInput) (*domain.Listing, error) {
 	return stubListing, nil
 }
+func (listingStub) Patch(context.Context, string, string, domain.ListingPatch) (*domain.Listing, error) {
+	return stubListing, nil
+}
 func (listingStub) Close(context.Context, string, string) (*domain.Listing, error) {
 	return stubListing, nil
 }
@@ -229,7 +232,9 @@ func TestRoutes(t *testing.T) {
 		{http.MethodPost, "/api/v1/listings/known/close", "", http.StatusUnauthorized},
 		{http.MethodPost, "/api/v1/listings/known/close", "registered", http.StatusOK},
 		{http.MethodGet, "/api/v1/listings/known/close", "registered", http.StatusMethodNotAllowed},
-		{http.MethodPatch, "/api/v1/listings/known", "registered", http.StatusMethodNotAllowed},
+		{http.MethodPatch, "/api/v1/listings/known", "", http.StatusUnauthorized},
+		{http.MethodPatch, "/api/v1/listings/known", "registered", http.StatusOK},
+		{http.MethodPatch, "/api/v1/listings/known/close", "registered", http.StatusMethodNotAllowed},
 		{http.MethodGet, "/api/v1/me/listings", "", http.StatusUnauthorized},
 		{http.MethodGet, "/api/v1/me/listings", "good", http.StatusForbidden},
 		{http.MethodGet, "/api/v1/me/listings", "registered", http.StatusOK},
@@ -318,7 +323,7 @@ func TestRoutesEndedSession(t *testing.T) {
 	for _, route := range []string{
 		"POST /auth/register", "GET /me", "DELETE /me", "GET /me/profile", "PUT /me/profile", "GET /players/nyxie",
 		"POST /me/heartbeat", "PUT /me/status", "PUT /me/avatar", "DELETE /me/avatar", "GET /listings", "POST /listings",
-		"GET /listings/known", "PUT /listings/known", "DELETE /listings/known", "POST /listings/known/close", "GET /me/listings",
+		"GET /listings/known", "PUT /listings/known", "PATCH /listings/known", "DELETE /listings/known", "POST /listings/known/close", "GET /me/listings",
 	} {
 		method, path, _ := strings.Cut(route, " ")
 		r := httptest.NewRequest(method, "/api/v1"+path, strings.NewReader(`{}`))

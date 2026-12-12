@@ -22,6 +22,7 @@ export {
   getListing,
   listListings,
   listMyListings,
+  patchListing,
   toListingInput,
   updateListing,
 } from "./listings";
@@ -59,6 +60,7 @@ export type {
   ListingFilters,
   ListingInput,
   ListingPage,
+  ListingPatch,
   ListingStatus,
   ListingType,
   LolPosition,
