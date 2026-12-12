@@ -197,3 +197,132 @@ func TestListingQueryParseInvalid(t *testing.T) {
 		})
 	}
 }
+
+// savedListing is a listing as the database returns it (already normalized).
+func savedListing() *Listing {
+	return &Listing{
+		ID: "8b6f0d2e-0000-4000-8000-000000000001", Type: "TEAM", Title: "Szukamy junglera",
+		Description: "Gramy wieczorami", Roles: []string{"JUNGLE"}, Slots: 2, GameModes: []string{"FLEX"},
+		MinRank: ptr("SILVER"), MaxRank: ptr("GOLD"), Languages: []string{"PL"}, Commitment: "PERMANENT",
+		VoiceRequired: true, Status: ListingActive, Author: Profile{UserID: "u1"},
+	}
+}
+
+// savedInput is savedListing's editable fields.
+func savedInput() ListingInput {
+	return ListingInput{
+		Type: "TEAM", Title: "Szukamy junglera", Description: "Gramy wieczorami", Roles: []string{"JUNGLE"},
+		Slots: 2, GameModes: []string{"FLEX"}, MinRank: ptr("SILVER"), MaxRank: ptr("GOLD"),
+		Languages: []string{"PL"}, Commitment: "PERMANENT", VoiceRequired: true,
+	}
+}
+
+func TestListingPatchIsEmpty(t *testing.T) {
+	if !(ListingPatch{}).IsEmpty() {
+		t.Error("an empty patch is not empty")
+	}
+	// A field set to its zero value is still a change.
+	for name, p := range map[string]ListingPatch{
+		"voiceRequired false": {VoiceRequired: Optional[bool]{Set: true}},
+		"maxRank null":        {MaxRank: Optional[*string]{Set: true}},
+		"empty description":   {Description: Optional[string]{Set: true}},
+	} {
+		if p.IsEmpty() {
+			t.Errorf("%s: IsEmpty() = true", name)
+		}
+	}
+}
+
+func TestListingPatchApplyToKeepsOmittedFields(t *testing.T) {
+	l := savedListing()
+	got, err := ListingPatch{}.ApplyTo(l)
+	if err != nil || !reflect.DeepEqual(got, savedInput()) {
+		t.Errorf("ApplyTo({}) = %+v, %v; want %+v", got, err, savedInput())
+	}
+	if !reflect.DeepEqual(l, savedListing()) {
+		t.Errorf("ApplyTo changed the listing: %+v", l)
+	}
+}
+
+func TestListingPatchApplyTo(t *testing.T) {
+	tests := []struct {
+		name   string
+		p      ListingPatch
+		change func(*ListingInput) // what changes in savedInput
+	}{
+		{"title, cleaned",
+			ListingPatch{Title: Optional[string]{Set: true, Value: "  Nowy tytuł "}},
+			func(in *ListingInput) { in.Title = "Nowy tytuł" }},
+		{"empty description",
+			ListingPatch{Description: Optional[string]{Set: true, Value: ""}},
+			func(in *ListingInput) { in.Description = "" }},
+		{"roles, uppercased without duplicates",
+			ListingPatch{Roles: Optional[[]string]{Set: true, Value: []string{"mid", "top", "MID"}}},
+			func(in *ListingInput) { in.Roles = []string{"MID", "TOP"} }},
+		{"no game modes",
+			ListingPatch{GameModes: Optional[[]string]{Set: true, Value: []string{}}},
+			func(in *ListingInput) { in.GameModes = nil }},
+		{"maxRank null removes the limit",
+			ListingPatch{MaxRank: Optional[*string]{Set: true}},
+			func(in *ListingInput) { in.MaxRank = nil }},
+		{"voiceRequired false",
+			ListingPatch{VoiceRequired: Optional[bool]{Set: true, Value: false}},
+			func(in *ListingInput) { in.VoiceRequired = false }},
+		{"DUO with 1 slot in the same patch",
+			ListingPatch{Type: Optional[string]{Set: true, Value: "duo"}, Slots: Optional[int]{Set: true, Value: 1}},
+			func(in *ListingInput) { in.Type, in.Slots = "DUO", 1 }},
+		{"several fields",
+			ListingPatch{
+				Slots:      Optional[int]{Set: true, Value: 4},
+				Commitment: Optional[string]{Set: true, Value: "one_day"},
+				Languages:  Optional[[]string]{Set: true, Value: []string{"en"}},
+			},
+			func(in *ListingInput) { in.Slots, in.Commitment, in.Languages = 4, "ONE_DAY", []string{"EN"} }},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			want := savedInput()
+			tt.change(&want)
+			want, err := want.Normalize() // the same cleaning as a full save
+			if err != nil {
+				t.Fatalf("test data: %v", err)
+			}
+			got, err := tt.p.ApplyTo(savedListing())
+			if err != nil || !reflect.DeepEqual(got, want) {
+				t.Errorf("ApplyTo() = %+v, %v\nwant %+v", got, err, want)
+			}
+		})
+	}
+}
+
+func TestListingPatchApplyToInvalid(t *testing.T) {
+	tests := []struct {
+		name  string
+		p     ListingPatch
+		field string
+	}{
+		{"title too short", ListingPatch{Title: Optional[string]{Set: true, Value: " ab "}}, "title"},
+		{"empty title", ListingPatch{Title: Optional[string]{Set: true}}, "title"},
+		{"no roles", ListingPatch{Roles: Optional[[]string]{Set: true, Value: []string{}}}, "roles"},
+		{"unknown game mode", ListingPatch{GameModes: Optional[[]string]{Set: true, Value: []string{"URF"}}}, "gameModes"},
+		{"0 slots", ListingPatch{Slots: Optional[int]{Set: true}}, "slots"},
+		{"5 slots", ListingPatch{Slots: Optional[int]{Set: true, Value: 5}}, "slots"},
+		{"no commitment", ListingPatch{Commitment: Optional[string]{Set: true}}, "commitment"},
+		// The checks see the fields that stay: 2 slots, maxRank GOLD.
+		{"DUO with the old 2 slots", ListingPatch{Type: Optional[string]{Set: true, Value: "DUO"}}, "slots"},
+		{"minRank above the old maxRank", ListingPatch{MinRank: Optional[*string]{Set: true, Value: ptr("MASTER")}}, "maxRank"},
+		{"maxRank below the old minRank", ListingPatch{MaxRank: Optional[*string]{Set: true, Value: ptr("IRON")}}, "maxRank"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := tt.p.ApplyTo(savedListing())
+			var fe *FieldError
+			if !errors.As(err, &fe) || fe.Field != tt.field || fe.Message == "" {
+				t.Fatalf("ApplyTo() = %+v, %v; want a FieldError for %q", got, err, tt.field)
+			}
+			if !reflect.DeepEqual(got, ListingInput{}) {
+				t.Errorf("ApplyTo() returned %+v with an error", got)
+			}
+		})
+	}
+}

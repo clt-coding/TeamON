@@ -28,6 +28,7 @@ type fakeListingService struct {
 	gotUserID string
 	gotID     string
 	gotInput  *domain.ListingInput
+	gotPatch  *domain.ListingPatch
 	gotQuery  *domain.ListingQuery
 }
 
@@ -53,6 +54,11 @@ func (f *fakeListingService) ListMine(_ context.Context, userID string, q domain
 
 func (f *fakeListingService) Update(_ context.Context, userID, id string, in domain.ListingInput) (*domain.Listing, error) {
 	f.gotUserID, f.gotID, f.gotInput = userID, id, &in
+	return f.listing, f.err
+}
+
+func (f *fakeListingService) Patch(_ context.Context, userID, id string, p domain.ListingPatch) (*domain.Listing, error) {
+	f.gotUserID, f.gotID, f.gotPatch = userID, id, &p
 	return f.listing, f.err
 }
 
@@ -272,6 +278,11 @@ func TestListingErrors(t *testing.T) {
 		{"update, not JSON", func(l *Listing) http.HandlerFunc { return l.Update }, request{method: "PUT", body: `{"slots": "2"}`, signedIn: true}, nil, 400, "invalid_json"},
 		{"update, someone else's", func(l *Listing) http.HandlerFunc { return l.Update }, request{method: "PUT", body: "{}", signedIn: true}, domain.ErrNotOwner, 403, "not_owner"},
 		{"update, closed", func(l *Listing) http.HandlerFunc { return l.Update }, request{method: "PUT", body: "{}", signedIn: true}, domain.ErrListingClosed, 409, "listing_closed"},
+		{"patch, not signed in", func(l *Listing) http.HandlerFunc { return l.Patch }, request{method: "PATCH", body: "{}"}, nil, 401, "unauthorized"},
+		{"patch, not JSON", func(l *Listing) http.HandlerFunc { return l.Patch }, request{method: "PATCH", body: "[1]", signedIn: true}, nil, 400, "invalid_json"},
+		{"patch, someone else's", func(l *Listing) http.HandlerFunc { return l.Patch }, request{method: "PATCH", body: "{}", signedIn: true}, domain.ErrNotOwner, 403, "not_owner"},
+		{"patch, closed", func(l *Listing) http.HandlerFunc { return l.Patch }, request{method: "PATCH", body: "{}", signedIn: true}, domain.ErrListingClosed, 409, "listing_closed"},
+		{"patch, invalid", func(l *Listing) http.HandlerFunc { return l.Patch }, request{method: "PATCH", body: "{}", signedIn: true}, &domain.FieldError{Field: "title", Message: "bad"}, 400, "invalid_field"},
 		{"close, not signed in", func(l *Listing) http.HandlerFunc { return l.Close }, request{method: "POST"}, nil, 401, "unauthorized"},
 		{"close, unknown", func(l *Listing) http.HandlerFunc { return l.Close }, request{method: "POST", signedIn: true}, domain.ErrNotFound, 404, "not_found"},
 		{"delete, not signed in", func(l *Listing) http.HandlerFunc { return l.Delete }, request{method: "DELETE"}, nil, 401, "unauthorized"},
@@ -286,6 +297,60 @@ func TestListingErrors(t *testing.T) {
 			}
 			if msg, _ := body["error"].(string); msg == "" || strings.Contains(msg, "boom") {
 				t.Errorf("error message = %q", msg)
+			}
+		})
+	}
+}
+
+func TestListingPatch(t *testing.T) {
+	svc := &fakeListingService{listing: fullListing()}
+	h, _ := newListingHandler(svc)
+	body := `{"title": "Nowy tytuł", "slots": 3, "maxRank": null, "roles": ["MID", "TOP"], "voiceRequired": false}`
+	rec := serve(t, h.Patch, request{method: http.MethodPatch, body: body, signedIn: true, id: testListingID})
+	want := domain.ListingPatch{
+		Title:         domain.Optional[string]{Set: true, Value: "Nowy tytuł"},
+		Slots:         domain.Optional[int]{Set: true, Value: 3},
+		MaxRank:       domain.Optional[*string]{Set: true},
+		Roles:         domain.Optional[[]string]{Set: true, Value: []string{"MID", "TOP"}},
+		VoiceRequired: domain.Optional[bool]{Set: true},
+	}
+	if rec.Code != http.StatusOK || svc.gotUserID != "me" || svc.gotID != testListingID || !reflect.DeepEqual(*svc.gotPatch, want) {
+		t.Errorf("status %d, id %q, patch %+v", rec.Code, svc.gotID, svc.gotPatch)
+	}
+	if jsonBody(t, rec)["listing"].(map[string]any)["id"] != testListingID {
+		t.Errorf("body %s", rec.Body)
+	}
+}
+
+func TestListingPatchRejectedFields(t *testing.T) {
+	tests := []struct {
+		body, field, message string
+	}{
+		{`{"captainId": "someone-else"}`, "captainId", "cannot be changed"},
+		{`{"author": {"userId": "x"}}`, "author", "cannot be changed"},
+		{`{"teamId": "x", "title": "Ok tytuł"}`, "teamId", "cannot be changed"},
+		{`{"status": "CLOSED"}`, "status", "cannot be changed"},
+		{`{"id": "x"}`, "id", "cannot be changed"},
+		{`{"titel": "literówka"}`, "titel", "unknown field"},
+		{`{"title": null}`, "title", "cannot be null"},
+		{`{"roles": null}`, "roles", "cannot be null"},
+		{`{"slots": "2"}`, "slots", "must be a whole number"},
+		{`{"slots": 1.5}`, "slots", "must be a whole number"},
+		{`{"roles": "MID"}`, "roles", "must be a list of strings"},
+		{`{"voiceRequired": "yes"}`, "voiceRequired", "must be true or false"},
+		{`{"minRank": 3}`, "minRank", "must be a string or null"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.body, func(t *testing.T) {
+			svc := &fakeListingService{listing: fullListing()}
+			h, _ := newListingHandler(svc)
+			rec := serve(t, h.Patch, request{method: http.MethodPatch, body: tt.body, signedIn: true, id: testListingID})
+			body := jsonBody(t, rec)
+			if rec.Code != http.StatusBadRequest || body["code"] != "invalid_field" || body["field"] != tt.field || body["error"] != tt.message {
+				t.Errorf("status %d, body %v; want 400 %s: %s", rec.Code, body, tt.field, tt.message)
+			}
+			if svc.gotPatch != nil {
+				t.Error("the service was called")
 			}
 		})
 	}

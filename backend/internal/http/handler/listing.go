@@ -2,8 +2,11 @@ package handler
 
 import (
 	"context"
+	"encoding/json"
+	"fmt"
 	"log/slog"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -20,6 +23,7 @@ type ListingService interface {
 	List(ctx context.Context, q domain.ListingQuery) (*service.ListingPage, error)
 	ListMine(ctx context.Context, userID string, q domain.ListingQuery) (*service.ListingPage, error)
 	Update(ctx context.Context, userID, id string, in domain.ListingInput) (*domain.Listing, error)
+	Patch(ctx context.Context, userID, id string, p domain.ListingPatch) (*domain.Listing, error)
 	Close(ctx context.Context, userID, id string) (*domain.Listing, error)
 	Delete(ctx context.Context, userID, id string) error
 }
@@ -82,6 +86,26 @@ func (h *Listing) Update(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	l, err := h.svc.Update(r.Context(), userID, r.PathValue("id"), req.toInput())
+	h.writeListing(w, r, http.StatusOK, l, err)
+}
+
+// Patch handles PATCH /api/v1/listings/{id}: changes only the fields in the
+// body of the author's active listing.
+func (h *Listing) Patch(w http.ResponseWriter, r *http.Request) {
+	userID, ok := signedInUser(w, r)
+	if !ok {
+		return
+	}
+	var body map[string]json.RawMessage
+	if !decodeJSON(w, r, &body) {
+		return
+	}
+	p, err := parseListingPatch(body)
+	if err != nil {
+		writeServiceError(w, r, h.log, err, "listing not found")
+		return
+	}
+	l, err := h.svc.Patch(r.Context(), userID, r.PathValue("id"), p)
 	h.writeListing(w, r, http.StatusOK, l, err)
 }
 
@@ -235,4 +259,85 @@ func toListingJSON(l *domain.Listing) listingJSON {
 		UpdatedAt:     l.UpdatedAt,
 		Author:        toPublicProfileJSON(&l.Author),
 	}
+}
+
+// Fields of a listing that PATCH must not change: who owns it, its status
+// (POST /listings/{id}/close) and what the server sets.
+var readOnlyListingFields = []string{
+	"id", "author", "authorId", "captainId", "captain_id", "ownerId", "owner", "teamId",
+	"status", "closedAt", "createdAt", "updatedAt",
+}
+
+// parseListingPatch reads a PATCH body field by field, so a field that is
+// left out stays unchanged (Set false) and null can be told apart from it.
+// Only minRank and maxRank may be null (no limit). Read-only and unknown
+// fields are rejected, so a typo doesn't silently change nothing. The error
+// is a *domain.FieldError.
+func parseListingPatch(body map[string]json.RawMessage) (domain.ListingPatch, error) {
+	var p domain.ListingPatch
+	keys := make([]string, 0, len(body))
+	for k := range body {
+		keys = append(keys, k)
+	}
+	slices.Sort(keys) // the same error for the same body
+
+	for _, field := range keys {
+		raw := body[field]
+		var err error
+		switch field {
+		case "type":
+			err = patchField(field, raw, &p.Type, "a string")
+		case "title":
+			err = patchField(field, raw, &p.Title, "a string")
+		case "description":
+			err = patchField(field, raw, &p.Description, "a string")
+		case "roles":
+			err = patchField(field, raw, &p.Roles, "a list of strings")
+		case "slots":
+			err = patchField(field, raw, &p.Slots, "a whole number")
+		case "gameModes":
+			err = patchField(field, raw, &p.GameModes, "a list of strings")
+		case "minRank":
+			err = patchNullable(field, raw, &p.MinRank)
+		case "maxRank":
+			err = patchNullable(field, raw, &p.MaxRank)
+		case "languages":
+			err = patchField(field, raw, &p.Languages, "a list of strings")
+		case "commitment":
+			err = patchField(field, raw, &p.Commitment, "a string")
+		case "voiceRequired":
+			err = patchField(field, raw, &p.VoiceRequired, "true or false")
+		default:
+			if slices.Contains(readOnlyListingFields, field) {
+				err = &domain.FieldError{Field: field, Message: "cannot be changed"}
+			} else {
+				err = &domain.FieldError{Field: field, Message: "unknown field"}
+			}
+		}
+		if err != nil {
+			return domain.ListingPatch{}, err
+		}
+	}
+	return p, nil
+}
+
+// patchField reads a field that can't be null.
+func patchField[T any](field string, raw json.RawMessage, dst *domain.Optional[T], kind string) error {
+	if string(raw) == "null" {
+		return &domain.FieldError{Field: field, Message: "cannot be null"}
+	}
+	if err := json.Unmarshal(raw, &dst.Value); err != nil {
+		return &domain.FieldError{Field: field, Message: fmt.Sprintf("must be %s", kind)}
+	}
+	dst.Set = true
+	return nil
+}
+
+// patchNullable reads a string field where null means "remove it".
+func patchNullable(field string, raw json.RawMessage, dst *domain.Optional[*string]) error {
+	if err := json.Unmarshal(raw, &dst.Value); err != nil {
+		return &domain.FieldError{Field: field, Message: "must be a string or null"}
+	}
+	dst.Set = true
+	return nil
 }

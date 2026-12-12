@@ -279,3 +279,77 @@ func (q ListingQuery) Parse() (ListingFilter, error) {
 }
 
 func ptrTo[T any](v T) *T { return &v }
+
+// Optional is one field of a PATCH body. Set is false when the client left
+// the field out, so it keeps its current value.
+type Optional[T any] struct {
+	Set   bool
+	Value T
+}
+
+// ListingPatch is a partial update of a listing (PATCH /listings/{id}):
+// only the fields that are Set change. The author, status and dates can't be
+// patched.
+type ListingPatch struct {
+	Type          Optional[string]
+	Title         Optional[string]
+	Description   Optional[string]
+	Roles         Optional[[]string]
+	Slots         Optional[int]
+	GameModes     Optional[[]string]
+	MinRank       Optional[*string] // Value nil removes the limit
+	MaxRank       Optional[*string]
+	Languages     Optional[[]string]
+	Commitment    Optional[string]
+	VoiceRequired Optional[bool]
+}
+
+// IsEmpty reports whether the patch changes nothing.
+func (p ListingPatch) IsEmpty() bool {
+	return !p.Type.Set && !p.Title.Set && !p.Description.Set && !p.Roles.Set && !p.Slots.Set &&
+		!p.GameModes.Set && !p.MinRank.Set && !p.MaxRank.Set && !p.Languages.Set &&
+		!p.Commitment.Set && !p.VoiceRequired.Set
+}
+
+// ApplyTo puts the patch on top of the listing's current fields and checks
+// the result with Normalize, so a changed field must also fit the ones that
+// stay (e.g. a DUO listing has 1 slot). The error is a *FieldError.
+func (p ListingPatch) ApplyTo(l *Listing) (ListingInput, error) {
+	in := ListingInput{
+		Type:          l.Type,
+		Title:         l.Title,
+		Description:   l.Description,
+		Roles:         l.Roles,
+		Slots:         l.Slots,
+		GameModes:     l.GameModes,
+		MinRank:       l.MinRank,
+		MaxRank:       l.MaxRank,
+		Languages:     l.Languages,
+		Commitment:    l.Commitment,
+		VoiceRequired: l.VoiceRequired,
+	}
+	set(&in.Type, p.Type)
+	set(&in.Title, p.Title)
+	set(&in.Description, p.Description)
+	set(&in.Roles, p.Roles)
+	set(&in.Slots, p.Slots)
+	set(&in.GameModes, p.GameModes)
+	set(&in.MinRank, p.MinRank)
+	set(&in.MaxRank, p.MaxRank)
+	set(&in.Languages, p.Languages)
+	set(&in.Commitment, p.Commitment)
+	set(&in.VoiceRequired, p.VoiceRequired)
+
+	// Normalize turns 0 slots into the default 1; in a patch 0 is a mistake.
+	if p.Slots.Set && p.Slots.Value < 1 {
+		return ListingInput{}, &FieldError{Field: "slots", Message: fmt.Sprintf("must be between 1 and %d", MaxListingSlots)}
+	}
+	return in.Normalize()
+}
+
+// set overwrites *dst with the patched value, if there is one.
+func set[T any](dst *T, o Optional[T]) {
+	if o.Set {
+		*dst = o.Value
+	}
+}

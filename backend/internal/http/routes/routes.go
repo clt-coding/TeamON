@@ -63,6 +63,7 @@ func New(d Deps) http.Handler {
 	mux.Handle("POST /api/v1/listings", registered(d.Listings.Create))
 	mux.Handle("GET /api/v1/listings/{id}", registered(d.Listings.Get))
 	mux.Handle("PUT /api/v1/listings/{id}", registered(d.Listings.Update))
+	mux.Handle("PATCH /api/v1/listings/{id}", registered(d.Listings.Patch))
 	mux.Handle("DELETE /api/v1/listings/{id}", registered(d.Listings.Delete))
 	mux.Handle("POST /api/v1/listings/{id}/close", registered(d.Listings.Close))
 	mux.Handle("GET /api/v1/me/listings", registered(d.Listings.ListMine))

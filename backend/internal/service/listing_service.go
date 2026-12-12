@@ -106,6 +106,25 @@ func (s *ListingService) Update(ctx context.Context, userID, id string, in domai
 	return s.listings.Update(ctx, id, userID, clean)
 }
 
+// Patch changes only the given fields of the player's own active listing;
+// the others keep their values. The merged listing is checked like a new
+// one. An empty patch returns the listing unchanged. domain.ErrNotOwner for
+// someone else's, domain.ErrListingClosed for a closed one.
+func (s *ListingService) Patch(ctx context.Context, userID, id string, p domain.ListingPatch) (*domain.Listing, error) {
+	l, err := s.ownActive(ctx, userID, id)
+	if err != nil {
+		return nil, err
+	}
+	if p.IsEmpty() {
+		return l, nil
+	}
+	clean, err := p.ApplyTo(l)
+	if err != nil {
+		return nil, err
+	}
+	return s.listings.Update(ctx, id, userID, clean)
+}
+
 // Close closes the player's own listing. Closing a closed listing returns it
 // unchanged.
 func (s *ListingService) Close(ctx context.Context, userID, id string) (*domain.Listing, error) {

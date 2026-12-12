@@ -90,6 +90,7 @@ Never edit a migration that is already on `main`: it has been applied and won't 
 | POST   | `/api/v1/listings`            | access token\* | posts a listing; `201`                                     |
 | GET    | `/api/v1/listings/{id}`       | access token\* | one listing, active or closed                              |
 | PUT    | `/api/v1/listings/{id}`       | access token\* | replaces the author's active listing                       |
+| PATCH  | `/api/v1/listings/{id}`       | access token\* | changes only the given fields of the author's listing      |
 | POST   | `/api/v1/listings/{id}/close` | access token\* | closes the author's listing                                |
 | DELETE | `/api/v1/listings/{id}`       | access token\* | deletes the author's listing; `204`                        |
 | GET    | `/api/v1/me/listings`         | access token\* | the signed-in player's own listings, active and closed     |
@@ -295,7 +296,13 @@ A listing (`{"listing": {...}}` from `GET`, `POST`, `PUT` and `close`):
 
 Input is cleaned like the profile's, and an invalid field returns `400 invalid_field` with its name. Posting needs a saved profile (`409 profile_required`) and fewer than 5 active listings (`409 too_many_listings`); the database checks both too, so parallel requests can't get around them.
 
-Only the author may change a listing: `PUT`, **`POST /api/v1/listings/{id}/close`** and **`DELETE /api/v1/listings/{id}`** (`204`, also deletes its applications) return `403 not_owner` for someone else's. `PUT` works only on an `ACTIVE` listing (`409 listing_closed`); closing a closed one returns it unchanged. An unknown id is `404 not_found`.
+**`PATCH /api/v1/listings/{id}`** (`200`) changes only the fields in the body; the others keep their values, and `{}` returns the listing unchanged. The fields and rules are the table's, checked on the listing as it will be after the change: e.g. changing `type` to `DUO` on a listing with 2 slots needs `"slots": 1` too. `null` is allowed only for `minRank` and `maxRank` (removes the limit). Fields that say who owns the listing or are set by the server (`id`, `author`, `authorId`, `captainId`, `ownerId`, `teamId`, `status`, `closedAt`, `createdAt`, `updatedAt`) return `400 invalid_field` "cannot be changed"; any other unknown field is `400` "unknown field", so a typo doesn't pass silently. A value of the wrong JSON type is also `400 invalid_field` with the field's name.
+
+```json
+{ "title": "Szukamy junglera na wieczór", "maxRank": null }
+```
+
+Only the author may change a listing: `PUT`, `PATCH`, **`POST /api/v1/listings/{id}/close`** and **`DELETE /api/v1/listings/{id}`** (`204`, also deletes its applications) return `403 not_owner` for someone else's. `PUT` and `PATCH` work only on an `ACTIVE` listing (`409 listing_closed`); closing a closed one returns it unchanged. An unknown id is `404 not_found`.
 
 **`GET /api/v1/listings`** returns active listings, newest first: `{"listings": [...], "nextCursor": "…"}`. For the next page send the same filters plus `cursor=<nextCursor>`; it's `null` on the last page. The cursor marks the last listing seen, so new listings posted meanwhile don't shift pages (no duplicates, no gaps). All filters are optional; lists are `a,b` or a repeated parameter (`roles=MID&roles=TOP`) and match any of their values:
 
@@ -357,7 +364,7 @@ TEST_DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:54322/postgres go tes
 1. **01 Health & validation**: validation errors, missing/invalid tokens, CORS. Runs on its own.
 2. **02 Sign-up: request code**: sends a code to a new address. If the API has `RESEND_API_KEY` set (real emails), first put **your own address** in the environment variable **`testEmail`**: each run uses a `+` alias of it (`you+pm1795…@gmail.com`), which arrives in your normal inbox. Resend rejects `@example.com`, which the collection uses when `testEmail` is empty; that works only without `RESEND_API_KEY`.
 3. Copy the code from the inbox (or, without `RESEND_API_KEY`, from the server log: `Twój kod TeamON: 123456`) into the environment variable **`otp_code`**.
-4. **03 Sign-up: finish**: verify, registration (with its validation errors), `/me`, saving the profile (with a validation error), the public profile, the player's status, listings (create, search, update, close, delete), an avatar upload with a crop, refresh, logout, password login. The avatar requests send `postman/avatar.png`: in Postman set **Settings → General → Working directory** to `backend/postman` (or pick the file again in the request).
+4. **03 Sign-up: finish**: verify, registration (with its validation errors), `/me`, saving the profile (with a validation error), the public profile, the player's status, listings (create, search, update, patch with its validation errors, close, delete), an avatar upload with a crop, refresh, logout, password login. The avatar requests send `postman/avatar.png`: in Postman set **Settings → General → Working directory** to `backend/postman` (or pick the file again in the request).
 5. **04 Lockout** (optional): 5 wrong passwords, then checks the right one is refused. That account stays locked for 15 minutes.
 6. **05 Delete account** (optional): signs in, deletes the account and checks that nothing works with it any more. Run it instead of 04: a locked account can't sign in with its password.
 

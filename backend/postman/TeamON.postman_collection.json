@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "44b62502-ead8-5075-a399-5ecd0b693217",
     "name": "TeamON API",
-    "description": "Tests for the TeamON backend (backend/README.md, section Postman).\n\nRun order:\n1. **01 Health & validation**: runs on its own.\n2. **02 Sign-up: request code**: sends a code to a new address. With a Resend key set in the API, put your own address in the `testEmail` variable first; each run uses a + alias of it.\n3. Copy the code from the inbox (or, without a Resend key, from the server log: \"Twój kod TeamON: 123456\") into the `otp_code` environment variable.\n4. **03 Sign-up: finish**: verify, register, save the profile, public profile, player status, listings (create, search, update, close, delete), avatar upload with a crop, refresh, logout, password login. The avatar upload sends `avatar.png` from this folder: newman needs `--working-dir postman`; in the Postman app set Settings → General → Working directory to `backend/postman` (or pick the file again in the request).\n5. **04 Lockout** (optional): locks password sign-in of that account for 15 minutes.\n6. **05 Delete account** (optional): deletes that account. Run it instead of 04, which blocks signing in with the password.\n\nSelect the **TeamON local** environment first.",
+    "description": "Tests for the TeamON backend (backend/README.md, section Postman).\n\nRun order:\n1. **01 Health & validation**: runs on its own.\n2. **02 Sign-up: request code**: sends a code to a new address. With a Resend key set in the API, put your own address in the `testEmail` variable first; each run uses a + alias of it.\n3. Copy the code from the inbox (or, without a Resend key, from the server log: \"Twój kod TeamON: 123456\") into the `otp_code` environment variable.\n4. **03 Sign-up: finish**: verify, register, save the profile, public profile, player status, listings (create, search, update, patch, close, delete), avatar upload with a crop, refresh, logout, password login. The avatar upload sends `avatar.png` from this folder: newman needs `--working-dir postman`; in the Postman app set Settings → General → Working directory to `backend/postman` (or pick the file again in the request).\n5. **04 Lockout** (optional): locks password sign-in of that account for 15 minutes.\n6. **05 Delete account** (optional): deletes that account. Run it instead of 04, which blocks signing in with the password.\n\nSelect the **TeamON local** environment first.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "item": [
@@ -692,6 +692,50 @@
             "body": {
               "mode": "raw",
               "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 401\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"error code is unauthorized\", () => pm.expect(pm.response.json().code).to.eql(\"unauthorized\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Listing patch - no token",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/listings/8b6f0d2e-0000-4000-8000-000000000000",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "listings",
+                "8b6f0d2e-0000-4000-8000-000000000000"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Postman\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -3046,6 +3090,570 @@
           ]
         },
         {
+          "name": "Listing - patch, one field",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/listings/{{listingId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "listings",
+                "{{listingId}}"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"description\": \"Postman: zmieniam tylko opis\",\n  \"voiceRequired\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"only the given fields changed\", () => {",
+                  "    const l = pm.response.json().listing;",
+                  "    pm.expect(l.description).to.eql(\"Postman: zmieniam tylko opis\");",
+                  "    pm.expect(l.voiceRequired).to.eql(true);",
+                  "    pm.expect(l.title).to.eql(\"Postman: jednak duo\");",
+                  "    pm.expect(l.type).to.eql(\"DUO\");",
+                  "    pm.expect(l.roles).to.eql([\"MID\"]);",
+                  "    pm.expect(l.commitment).to.eql(\"ONE_DAY\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Listing - patch, TEAM with 3 slots",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/listings/{{listingId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "listings",
+                "{{listingId}}"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type\": \"TEAM\",\n  \"slots\": 3,\n  \"minRank\": \"SILVER\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"type, slots and rank changed, the rest kept\", () => {",
+                  "    const l = pm.response.json().listing;",
+                  "    pm.expect(l.type).to.eql(\"TEAM\");",
+                  "    pm.expect(l.slots).to.eql(3);",
+                  "    pm.expect(l.minRank).to.eql(\"SILVER\");",
+                  "    pm.expect(l.description).to.eql(\"Postman: zmieniam tylko opis\");",
+                  "    pm.expect(l.title).to.eql(\"Postman: jednak duo\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Listing - patch, remove a limit with null",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/listings/{{listingId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "listings",
+                "{{listingId}}"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"minRank\": null\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"minRank removed, slots kept\", () => {",
+                  "    const l = pm.response.json().listing;",
+                  "    pm.expect(l.minRank).to.be.null;",
+                  "    pm.expect(l.slots).to.eql(3);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Listing - patch, DUO with the old 3 slots",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/listings/{{listingId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "listings",
+                "{{listingId}}"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type\": \"DUO\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"error code is invalid_field\", () => pm.expect(pm.response.json().code).to.eql(\"invalid_field\"));",
+                  "pm.test(\"names the field slots\", () => pm.expect(pm.response.json().field).to.eql(\"slots\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Listing - patch, invalid value",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/listings/{{listingId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "listings",
+                "{{listingId}}"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"gameModes\": [\n    \"URF2\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"error code is invalid_field\", () => pm.expect(pm.response.json().code).to.eql(\"invalid_field\"));",
+                  "pm.test(\"names the field gameModes\", () => pm.expect(pm.response.json().field).to.eql(\"gameModes\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Listing - patch, wrong JSON type",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/listings/{{listingId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "listings",
+                "{{listingId}}"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"slots\": \"2\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"error code is invalid_field\", () => pm.expect(pm.response.json().code).to.eql(\"invalid_field\"));",
+                  "pm.test(\"names the field slots\", () => pm.expect(pm.response.json().field).to.eql(\"slots\"));",
+                  "pm.test(\"says it must be a whole number\", () => pm.expect(pm.response.json().error).to.eql(\"must be a whole number\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Listing - patch, null title",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/listings/{{listingId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "listings",
+                "{{listingId}}"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": null\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"error code is invalid_field\", () => pm.expect(pm.response.json().code).to.eql(\"invalid_field\"));",
+                  "pm.test(\"names the field title\", () => pm.expect(pm.response.json().field).to.eql(\"title\"));",
+                  "pm.test(\"says it cannot be null\", () => pm.expect(pm.response.json().error).to.eql(\"cannot be null\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Listing - patch, owner field",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/listings/{{listingId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "listings",
+                "{{listingId}}"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"captainId\": \"8b6f0d2e-0000-4000-8000-000000000000\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"error code is invalid_field\", () => pm.expect(pm.response.json().code).to.eql(\"invalid_field\"));",
+                  "pm.test(\"names the field captainId\", () => pm.expect(pm.response.json().field).to.eql(\"captainId\"));",
+                  "pm.test(\"says it cannot be changed\", () => pm.expect(pm.response.json().error).to.eql(\"cannot be changed\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Listing - patch, status",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/listings/{{listingId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "listings",
+                "{{listingId}}"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"CLOSED\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"error code is invalid_field\", () => pm.expect(pm.response.json().code).to.eql(\"invalid_field\"));",
+                  "pm.test(\"names the field status\", () => pm.expect(pm.response.json().field).to.eql(\"status\"));",
+                  "pm.test(\"says it cannot be changed\", () => pm.expect(pm.response.json().error).to.eql(\"cannot be changed\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Listing - patch, unknown field",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/listings/{{listingId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "listings",
+                "{{listingId}}"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"titel\": \"Postman: literówka\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"error code is invalid_field\", () => pm.expect(pm.response.json().code).to.eql(\"invalid_field\"));",
+                  "pm.test(\"names the field titel\", () => pm.expect(pm.response.json().field).to.eql(\"titel\"));",
+                  "pm.test(\"says it unknown field\", () => pm.expect(pm.response.json().error).to.eql(\"unknown field\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Listing - patch, empty",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/listings/{{listingId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "listings",
+                "{{listingId}}"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"nothing changed\", () => {",
+                  "    const l = pm.response.json().listing;",
+                  "    pm.expect(l.type).to.eql(\"TEAM\");",
+                  "    pm.expect(l.slots).to.eql(3);",
+                  "    pm.expect(l.status).to.eql(\"ACTIVE\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
           "name": "My listings",
           "request": {
             "method": "GET",
@@ -3150,6 +3758,54 @@
             "body": {
               "mode": "raw",
               "raw": "{\n  \"title\": \"Postman: za późno\",\n  \"roles\": [\n    \"MID\"\n  ],\n  \"commitment\": \"ONE_DAY\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"error code is listing_closed\", () => pm.expect(pm.response.json().code).to.eql(\"listing_closed\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Listing - patch, closed",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/listings/{{listingId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "listings",
+                "{{listingId}}"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Postman: za późno\"\n}",
               "options": {
                 "raw": {
                   "language": "json"

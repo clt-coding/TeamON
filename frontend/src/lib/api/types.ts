@@ -232,6 +232,9 @@ export type ListingInput = Pick<
   | "voiceRequired"
 >;
 
+/** A partial update of a listing (patchListing): only the fields to change. */
+export type ListingPatch = Partial<ListingInput>;
+
 /** One page of listings. Pass nextCursor as `cursor` for the next one; null on the last page. */
 export interface ListingPage {
   listings: Listing[];
