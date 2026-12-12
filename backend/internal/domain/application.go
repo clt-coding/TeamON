@@ -10,11 +10,13 @@ type Application struct {
 	ApplicantID string
 	Note        *string // optional message to the captain
 	Status      string
+	RespondedAt *time.Time // when it left PENDING (answered or withdrawn)
 	CreatedAt   time.Time
 }
 
 const (
-	ApplicationPending = "PENDING"
+	ApplicationPending   = "PENDING"
+	ApplicationWithdrawn = "WITHDRAWN"
 
 	MaxApplicationNoteLength = 500 // applications_note_length in the database
 )

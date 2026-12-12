@@ -47,6 +47,8 @@ var (
 	ErrDiscordRequired = errors.New("add your Discord username to your profile first")
 	ErrOwnListing      = errors.New("you can't apply to your own listing")
 	ErrAlreadyApplied  = errors.New("you have already applied to this listing")
+	ErrNotApplicant    = errors.New("this is not your application")
+	ErrAlreadyAnswered = errors.New("the application has already been answered")
 
 	ErrUnsupportedImage = errors.New("upload a JPEG, PNG, WebP or GIF image")
 	ErrImageTooLarge    = errors.New("the image is too large: at most 10 MB and 25 megapixels")

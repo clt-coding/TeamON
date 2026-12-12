@@ -28,3 +28,18 @@ export async function applyToListing(listingId: string, note?: string, signal?: 
   );
   return res.application;
 }
+
+/**
+ * Withdraws the player's own pending application and returns it (status
+ * "WITHDRAWN"); an already withdrawn one comes back unchanged. Throws ApiError:
+ * - "not_found" (404): unknown application;
+ * - "not_applicant" (403): someone else's application;
+ * - "already_answered" (409): the author has already accepted or rejected it.
+ */
+export async function withdrawApplication(id: string, signal?: AbortSignal): Promise<Application> {
+  const res = await apiCall<{ application: Application }>(
+    `/api/v1/applications/${encodeURIComponent(id)}/withdraw`,
+    { method: "POST", signal },
+  );
+  return res.application;
+}

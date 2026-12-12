@@ -17,6 +17,7 @@ import (
 // *service.ApplicationService).
 type ApplicationService interface {
 	Apply(ctx context.Context, userID, listingID string, in domain.ApplicationInput) (*domain.Application, error)
+	Withdraw(ctx context.Context, userID, id string) (*domain.Application, error)
 }
 
 type Application struct {
@@ -52,13 +53,28 @@ func (h *Application) Apply(w http.ResponseWriter, r *http.Request) {
 	httpx.WriteJSON(w, http.StatusCreated, map[string]any{"application": toApplicationJSON(a)})
 }
 
+// Withdraw handles POST /api/v1/applications/{id}/withdraw (no body).
+func (h *Application) Withdraw(w http.ResponseWriter, r *http.Request) {
+	userID, ok := signedInUser(w, r)
+	if !ok {
+		return
+	}
+	a, err := h.svc.Withdraw(r.Context(), userID, r.PathValue("id"))
+	if err != nil {
+		writeServiceError(w, r, h.log, err, "application not found")
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{"application": toApplicationJSON(a)})
+}
+
 type applicationJSON struct {
-	ID          string    `json:"id"`
-	ListingID   string    `json:"listingId"`
-	ApplicantID string    `json:"applicantId"`
-	Note        *string   `json:"note"`
-	Status      string    `json:"status"`
-	CreatedAt   time.Time `json:"createdAt"`
+	ID          string     `json:"id"`
+	ListingID   string     `json:"listingId"`
+	ApplicantID string     `json:"applicantId"`
+	Note        *string    `json:"note"`
+	Status      string     `json:"status"`
+	RespondedAt *time.Time `json:"respondedAt"`
+	CreatedAt   time.Time  `json:"createdAt"`
 }
 
 func toApplicationJSON(a *domain.Application) applicationJSON {
@@ -68,6 +84,7 @@ func toApplicationJSON(a *domain.Application) applicationJSON {
 		ApplicantID: a.ApplicantID,
 		Note:        a.Note,
 		Status:      a.Status,
+		RespondedAt: a.RespondedAt,
 		CreatedAt:   a.CreatedAt,
 	}
 }

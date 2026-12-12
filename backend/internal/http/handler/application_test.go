@@ -22,6 +22,11 @@ type fakeApplicationService struct {
 	gotInput  *domain.ApplicationInput
 }
 
+func (f *fakeApplicationService) Withdraw(_ context.Context, userID, id string) (*domain.Application, error) {
+	f.gotUserID, f.gotID = userID, id
+	return f.application, f.err
+}
+
 func (f *fakeApplicationService) Apply(_ context.Context, userID, listingID string, in domain.ApplicationInput) (*domain.Application, error) {
 	f.gotUserID, f.gotID, f.gotInput = userID, listingID, &in
 	return f.application, f.err
@@ -42,7 +47,7 @@ func TestApplicationApply(t *testing.T) {
 	if rec.Code != http.StatusCreated || svc.gotUserID != "me" || svc.gotID != testListingID || *svc.gotInput.Note != "hej" {
 		t.Fatalf("status %d, user %q, id %q, input %+v", rec.Code, svc.gotUserID, svc.gotID, svc.gotInput)
 	}
-	want := `{"application":{"id":"a1","listingId":"` + testListingID + `","applicantId":"me","note":"hej","status":"PENDING","createdAt":"2026-12-12T14:00:00Z"}}`
+	want := `{"application":{"id":"a1","listingId":"` + testListingID + `","applicantId":"me","note":"hej","status":"PENDING","respondedAt":null,"createdAt":"2026-12-12T14:00:00Z"}}`
 	if got := strings.TrimSpace(rec.Body.String()); got != want {
 		t.Errorf("body =\n%s\nwant\n%s", got, want)
 	}
@@ -79,6 +84,51 @@ func TestApplicationApplyErrors(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			tt.r.id = testListingID
 			rec := serve(t, newApplicationHandler(&fakeApplicationService{err: tt.err}).Apply, tt.r)
+			body := jsonBody(t, rec)
+			if rec.Code != tt.wantStatus || body["code"] != tt.wantCode {
+				t.Errorf("status %d, body %v; want %d %s", rec.Code, body, tt.wantStatus, tt.wantCode)
+			}
+			if msg, _ := body["error"].(string); msg == "" || strings.Contains(msg, "boom") {
+				t.Errorf("error message = %q", msg)
+			}
+		})
+	}
+}
+
+func TestApplicationWithdraw(t *testing.T) {
+	at := time.Date(2026, 12, 12, 14, 0, 0, 0, time.UTC)
+	later := at.Add(time.Hour)
+	svc := &fakeApplicationService{application: &domain.Application{
+		ID: "a1", ListingID: testListingID, ApplicantID: "me", Status: "WITHDRAWN", RespondedAt: &later, CreatedAt: at,
+	}}
+	rec := serve(t, newApplicationHandler(svc).Withdraw, request{method: http.MethodPost, signedIn: true, id: "a1"})
+	if rec.Code != http.StatusOK || svc.gotUserID != "me" || svc.gotID != "a1" {
+		t.Fatalf("status %d, user %q, id %q", rec.Code, svc.gotUserID, svc.gotID)
+	}
+	want := `{"application":{"id":"a1","listingId":"` + testListingID + `","applicantId":"me","note":null,"status":"WITHDRAWN","respondedAt":"2026-12-12T15:00:00Z","createdAt":"2026-12-12T14:00:00Z"}}`
+	if got := strings.TrimSpace(rec.Body.String()); got != want {
+		t.Errorf("body =\n%s\nwant\n%s", got, want)
+	}
+}
+
+func TestApplicationWithdrawErrors(t *testing.T) {
+	tests := []struct {
+		name       string
+		signedIn   bool
+		err        error
+		wantStatus int
+		wantCode   string
+	}{
+		{"not signed in", false, nil, 401, "unauthorized"},
+		{"unknown", true, domain.ErrNotFound, 404, "not_found"},
+		{"someone else's", true, domain.ErrNotApplicant, 403, "not_applicant"},
+		{"answered", true, domain.ErrAlreadyAnswered, 409, "already_answered"},
+		{"database", true, errors.New("boom"), 500, "internal_error"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			rec := serve(t, newApplicationHandler(&fakeApplicationService{err: tt.err}).Withdraw,
+				request{method: "POST", signedIn: tt.signedIn, id: "a1"})
 			body := jsonBody(t, rec)
 			if rec.Code != tt.wantStatus || body["code"] != tt.wantCode {
 				t.Errorf("status %d, body %v; want %d %s", rec.Code, body, tt.wantStatus, tt.wantCode)

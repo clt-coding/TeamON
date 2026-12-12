@@ -11,7 +11,7 @@ export {
   verifyEmailCode,
 } from "./auth";
 export type { RegisterInput } from "./auth";
-export { APPLICATION_LIMITS, applyToListing } from "./applications";
+export { APPLICATION_LIMITS, applyToListing, withdrawApplication } from "./applications";
 export { AVATAR_LIMITS, deleteAvatar, uploadAvatar } from "./avatar";
 export type { AvatarCrop } from "./avatar";
 export { getHealth } from "./health";

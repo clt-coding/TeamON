@@ -11,6 +11,8 @@ import (
 type ApplicationStore interface {
 	Create(ctx context.Context, listingID, applicantID string, note *string) (*domain.Application, error)
 	HasDiscord(ctx context.Context, userID string) (bool, error)
+	GetByID(ctx context.Context, id string) (*domain.Application, error)
+	Withdraw(ctx context.Context, id, applicantID string) (*domain.Application, error)
 }
 
 // ListingReader reads one listing (implemented by
@@ -62,4 +64,29 @@ func (s *ApplicationService) Apply(ctx context.Context, userID, listingID string
 		return nil, domain.ErrDiscordRequired
 	}
 	return s.applications.Create(ctx, listingID, userID, clean.Note)
+}
+
+// Withdraw sets the player's own PENDING application to WITHDRAWN, so it is
+// no longer waiting for the captain. Withdrawing a withdrawn application
+// returns it unchanged. Errors: domain.ErrNotFound for an unknown or
+// malformed id, domain.ErrNotApplicant for someone else's application and
+// domain.ErrAlreadyAnswered when the captain has already accepted or
+// rejected it (the answer stays).
+func (s *ApplicationService) Withdraw(ctx context.Context, userID, id string) (*domain.Application, error) {
+	if !domain.IsUUID(id) {
+		return nil, domain.ErrNotFound
+	}
+	a, err := s.applications.GetByID(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	switch {
+	case a.ApplicantID != userID:
+		return nil, domain.ErrNotApplicant
+	case a.Status == domain.ApplicationWithdrawn:
+		return a, nil
+	case a.Status != domain.ApplicationPending:
+		return nil, domain.ErrAlreadyAnswered
+	}
+	return s.applications.Withdraw(ctx, id, userID)
 }

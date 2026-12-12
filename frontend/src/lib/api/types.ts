@@ -56,6 +56,8 @@ export type ApiErrorCode =
   | "own_listing"
   | "discord_required"
   | "already_applied"
+  | "not_applicant"
+  | "already_answered"
   | "image_too_large"
   | "unsupported_image"
   | "internal_error"
@@ -227,6 +229,8 @@ export interface Application {
   /** Optional message to the listing's author. */
   note: string | null;
   status: ApplicationStatus;
+  /** ISO 8601: when it left PENDING (answered or withdrawn); null while pending. */
+  respondedAt: string | null;
   /** ISO 8601: when it was sent. */
   createdAt: string;
 }

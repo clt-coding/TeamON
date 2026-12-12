@@ -73,3 +73,52 @@ func TestApplicationHasDiscord(t *testing.T) {
 		t.Errorf("HasDiscord(no profile) = %v, %v; want false", has, err)
 	}
 }
+
+func TestApplicationWithdraw(t *testing.T) {
+	db := testDB(t)
+	apps := NewApplicationRepository(db)
+	ctx := context.Background()
+	captain, _ := newCaptain(t, db, nil, []string{}, []string{})
+	player, _ := newCaptain(t, db, nil, []string{}, []string{})
+	listing := mustCreate(t, NewListingRepository(db), captain, listingInput("Duo"))
+	a, err := apps.Create(ctx, listing.ID, player, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if a.RespondedAt != nil {
+		t.Errorf("new application: respondedAt = %v, want nil", a.RespondedAt)
+	}
+
+	got, err := apps.GetByID(ctx, a.ID)
+	if err != nil || got.ID != a.ID || got.Status != domain.ApplicationPending || got.ApplicantID != player {
+		t.Errorf("GetByID() = %+v, %v", got, err)
+	}
+	if _, err := apps.GetByID(ctx, "00000000-0000-4000-8000-000000000000"); !errors.Is(err, domain.ErrNotFound) {
+		t.Errorf("GetByID(unknown) error = %v, want ErrNotFound", err)
+	}
+
+	// Only the applicant's own pending application.
+	if _, err := apps.Withdraw(ctx, a.ID, captain); !errors.Is(err, domain.ErrAlreadyAnswered) {
+		t.Errorf("Withdraw(someone else's) error = %v, want ErrAlreadyAnswered", err)
+	}
+	w, err := apps.Withdraw(ctx, a.ID, player)
+	if err != nil || w.Status != domain.ApplicationWithdrawn || w.RespondedAt == nil {
+		t.Fatalf("Withdraw() = %+v, %v", w, err)
+	}
+	if _, err := apps.Withdraw(ctx, a.ID, player); !errors.Is(err, domain.ErrAlreadyAnswered) {
+		t.Errorf("Withdraw(twice) error = %v, want ErrAlreadyAnswered", err)
+	}
+
+	// The captain's answer stays.
+	b, err := apps.Create(ctx, listing.ID, player, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	exec(t, db, `update applications set status = 'ACCEPTED', responded_at = now() where id = $1`, b.ID)
+	if _, err := apps.Withdraw(ctx, b.ID, player); !errors.Is(err, domain.ErrAlreadyAnswered) {
+		t.Errorf("Withdraw(accepted) error = %v, want ErrAlreadyAnswered", err)
+	}
+	if got, _ := apps.GetByID(ctx, b.ID); got.Status != "ACCEPTED" {
+		t.Errorf("accepted application is now %s", got.Status)
+	}
+}

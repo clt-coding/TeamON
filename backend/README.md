@@ -95,6 +95,7 @@ Never edit a migration that is already on `main`: it has been applied and won't 
 | DELETE | `/api/v1/listings/{id}`       | access token\* | deletes a listing (author or admin); `204`; see below      |
 | GET    | `/api/v1/me/listings`         | access token\* | the signed-in player's own listings, active and closed     |
 | POST   | `/api/v1/listings/{id}/applications` | access token\* | `{note?}` → applies to an active listing; `201`; see below |
+| POST   | `/api/v1/applications/{id}/withdraw` | access token\* | withdraws the player's own pending application; see below |
 
 \* Also needs a finished registration, otherwise `403 registration_incomplete`.
 
@@ -333,7 +334,7 @@ An invalid parameter returns `400 invalid_field` with its name in `field`. **`GE
 **`POST /api/v1/listings/{id}/applications`** applies the signed-in player to a listing. The body is optional: `{"note": "…"}` (a message to the captain, up to 500 characters) or nothing at all. The answer is `201`:
 
 ```json
-{ "application": { "id": "…", "listingId": "…", "applicantId": "…", "note": "Gram supportem", "status": "PENDING", "createdAt": "2026-12-12T14:00:00Z" } }
+{ "application": { "id": "…", "listingId": "…", "applicantId": "…", "note": "Gram supportem", "status": "PENDING", "respondedAt": null, "createdAt": "2026-12-12T14:00:00Z" } }
 ```
 
 | Status | `code`             | When                                                                     |
@@ -345,7 +346,9 @@ An invalid parameter returns `400 invalid_field` with its name in `field`. **`GE
 | 409    | `discord_required` | no Discord username in the player's profile (`PUT /api/v1/me/profile`) |
 | 409    | `already_applied`  | the player already has a `PENDING` or `ACCEPTED` application to it       |
 
-After a `REJECTED` or `WITHDRAWN` application the player may apply again. The database checks the rules too, so two requests at once can't get around them: the unique index `applications_open_key` (one open application per player and listing), the trigger `applications_not_own_listing`, and the insert itself, which only inserts into an `ACTIVE` listing. The frontend calls `applyToListing(id, note?)` from `lib/api`.
+After a `REJECTED` or `WITHDRAWN` application the player may apply again. The database checks the rules too, so two requests at once can't get around them: the unique index `applications_open_key` (one open application per player and listing), the trigger `applications_not_own_listing`, and the insert itself, which only inserts into an `ACTIVE` listing. The frontend calls `applyToListing(id, note?)` from `lib/api`. The applicant is always the signed-in player (from the access token), never a field of the body.
+
+**`POST /api/v1/applications/{id}/withdraw`** (no body) withdraws the player's own `PENDING` application: `200` with the application, now `WITHDRAWN` with `respondedAt` set, so it no longer waits for the captain. Withdrawing a withdrawn application returns it unchanged. Errors: `404 not_found` (unknown or malformed id), `403 not_applicant` (someone else's application), `409 already_answered` (the captain has already accepted or rejected it: the answer stays). The update only changes a row that is still `PENDING`, so a captain's answer given a moment earlier is never overwritten. The frontend calls `withdrawApplication(id)` from `lib/api`.
 
 ### Calling the API from the frontend (CORS)
 
