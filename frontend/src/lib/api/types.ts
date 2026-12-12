@@ -235,6 +235,21 @@ export interface Application {
   createdAt: string;
 }
 
+/** The player's own application, with its listing (GET /api/v1/me/applications). */
+export interface MyApplication extends Application {
+  listing: Listing;
+}
+
+/** An application to the captain's listing, with the applicant (never their Discord). */
+export interface ReceivedApplication extends Application {
+  applicant: PublicPlayerProfile;
+}
+
+/** Filter of the application lists; empty: every status for the player, all but WITHDRAWN for the captain. */
+export interface ApplicationFilters {
+  status?: ApplicationStatus[];
+}
+
 /**
  * What the author writes (POST /api/v1/listings, PUT /api/v1/listings/{id}).
  * Saving replaces every field.

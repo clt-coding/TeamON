@@ -3,6 +3,7 @@ package repository
 import (
 	"context"
 	"errors"
+	"reflect"
 	"testing"
 	"time"
 
@@ -121,4 +122,85 @@ func TestApplicationWithdraw(t *testing.T) {
 	if got, _ := apps.GetByID(ctx, b.ID); got.Status != "ACCEPTED" {
 		t.Errorf("accepted application is now %s", got.Status)
 	}
+}
+
+func TestApplicationLists(t *testing.T) {
+	db := testDB(t)
+	apps := NewApplicationRepository(db)
+	listings := NewListingRepository(db)
+	ctx := context.Background()
+	captain, captainName := newCaptain(t, db, nil, []string{}, []string{})
+	player, playerName := newCaptain(t, db, ptr("GOLD"), []string{"PL"}, []string{})
+	other, _ := newCaptain(t, db, nil, []string{}, []string{})
+	first := mustCreate(t, listings, captain, listingInput("Pierwsze"))
+	second := mustCreate(t, listings, captain, listingInput("Drugie"))
+
+	a1, err := apps.Create(ctx, first.ID, player, ptr("hej"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	a2, err := apps.Create(ctx, second.ID, player, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a3, err := apps.Create(ctx, first.ID, other, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := apps.Withdraw(ctx, a2.ID, player); err != nil {
+		t.Fatal(err)
+	}
+	all := []string{"PENDING", "ACCEPTED", "REJECTED", "WITHDRAWN"}
+
+	// The player's own applications, newest first, with their listings.
+	mine, err := apps.ListByApplicant(ctx, player, all)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := applicationIDs(mine); !reflect.DeepEqual(got, []string{a2.ID, a1.ID}) {
+		t.Fatalf("ListByApplicant() = %v, want [%s %s]", got, a2.ID, a1.ID)
+	}
+	l := mine[1].Listing
+	if l == nil || l.ID != first.ID || l.Title != "Pierwsze" || *l.Author.Username != captainName || l.Author.DiscordTag != nil {
+		t.Errorf("listing = %+v; want the first listing with a public author", l)
+	}
+	if mine[0].Status != "WITHDRAWN" || *mine[1].Note != "hej" || mine[1].Applicant != nil {
+		t.Errorf("applications = %+v", mine)
+	}
+	pending, err := apps.ListByApplicant(ctx, player, []string{"PENDING"})
+	if err != nil || !reflect.DeepEqual(applicationIDs(pending), []string{a1.ID}) {
+		t.Errorf("ListByApplicant(PENDING) = %v, %v", applicationIDs(pending), err)
+	}
+
+	// The applications to a listing, with the applicants' public profiles.
+	received, err := apps.ListByListing(ctx, first.ID, all)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := applicationIDs(received); !reflect.DeepEqual(got, []string{a3.ID, a1.ID}) {
+		t.Fatalf("ListByListing() = %v, want [%s %s]", got, a3.ID, a1.ID)
+	}
+	p := received[1].Applicant
+	if p == nil || p.UserID != player || *p.Username != playerName || *p.RankTier != "GOLD" || p.DiscordTag != nil {
+		t.Errorf("applicant = %+v; want the public profile without Discord", p)
+	}
+	none, err := apps.ListByListing(ctx, second.ID, []string{"PENDING"})
+	if err != nil || len(none) != 0 || none == nil {
+		t.Errorf("ListByListing(no match) = %#v, %v; want an empty list", none, err)
+	}
+
+	if _, err := apps.ListByApplicant(cancelled(), player, all); err == nil {
+		t.Error("ListByApplicant(cancelled) gave no error")
+	}
+	if _, err := apps.ListByListing(cancelled(), first.ID, all); err == nil {
+		t.Error("ListByListing(cancelled) gave no error")
+	}
+}
+
+func applicationIDs(list []domain.Application) []string {
+	ids := make([]string, len(list))
+	for i, a := range list {
+		ids[i] = a.ID
+	}
+	return ids
 }

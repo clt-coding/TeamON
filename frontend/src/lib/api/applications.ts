@@ -3,7 +3,8 @@
  * finished registration (otherwise ApiError "registration_incomplete", 403).
  */
 import { apiCall } from "./client";
-import type { Application } from "./types";
+import { withFullAvatarUrl } from "./profile";
+import type { Application, ApplicationFilters, MyApplication, ReceivedApplication } from "./types";
 
 /** The API's limits (backend/internal/domain/application.go), for form validation. */
 export const APPLICATION_LIMITS = {
@@ -42,4 +43,40 @@ export async function withdrawApplication(id: string, signal?: AbortSignal): Pro
     { method: "POST", signal },
   );
   return res.application;
+}
+
+/**
+ * The signed-in player's own applications, newest first, each with its
+ * listing. Without `status` every status is listed (pending, accepted,
+ * rejected, withdrawn). An unknown status throws ApiError "invalid_field" (400).
+ */
+export async function listMyApplications(filters: ApplicationFilters = {}, signal?: AbortSignal): Promise<MyApplication[]> {
+  const res = await apiCall<{ applications: MyApplication[] }>(`/api/v1/me/applications${statusQuery(filters)}`, {
+    signal,
+  });
+  return res.applications.map((a) => ({ ...a, listing: { ...a.listing, author: withFullAvatarUrl(a.listing.author) } }));
+}
+
+/**
+ * The applications to the player's own listing, newest first, each with the
+ * applicant's public profile (never their Discord). Without `status` withdrawn
+ * ones are left out; `{ status: ["PENDING"] }` gives the incoming requests.
+ * Throws ApiError "not_owner" (403) for someone else's listing and
+ * "not_found" (404) for an unknown one.
+ */
+export async function listListingApplications(
+  listingId: string,
+  filters: ApplicationFilters = {},
+  signal?: AbortSignal,
+): Promise<ReceivedApplication[]> {
+  const res = await apiCall<{ applications: ReceivedApplication[] }>(
+    `/api/v1/listings/${encodeURIComponent(listingId)}/applications${statusQuery(filters)}`,
+    { signal },
+  );
+  return res.applications.map((a) => ({ ...a, applicant: withFullAvatarUrl(a.applicant) }));
+}
+
+/** "?status=PENDING,ACCEPTED", or "" without a filter. */
+function statusQuery({ status }: ApplicationFilters): string {
+  return status && status.length > 0 ? `?status=${status.join(",")}` : "";
 }

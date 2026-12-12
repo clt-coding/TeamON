@@ -96,6 +96,8 @@ Never edit a migration that is already on `main`: it has been applied and won't 
 | GET    | `/api/v1/me/listings`         | access token\* | the signed-in player's own listings, active and closed     |
 | POST   | `/api/v1/listings/{id}/applications` | access token\* | `{note?}` → applies to an active listing; `201`; see below |
 | POST   | `/api/v1/applications/{id}/withdraw` | access token\* | withdraws the player's own pending application; see below |
+| GET    | `/api/v1/me/applications`            | access token\* | the player's own applications with their listings          |
+| GET    | `/api/v1/listings/{id}/applications` | access token\* | applications to the author's listing; see below            |
 
 \* Also needs a finished registration, otherwise `403 registration_incomplete`.
 
@@ -350,6 +352,16 @@ After a `REJECTED` or `WITHDRAWN` application the player may apply again. The da
 
 **`POST /api/v1/applications/{id}/withdraw`** (no body) withdraws the player's own `PENDING` application: `200` with the application, now `WITHDRAWN` with `respondedAt` set, so it no longer waits for the captain. Withdrawing a withdrawn application returns it unchanged. Errors: `404 not_found` (unknown or malformed id), `403 not_applicant` (someone else's application), `409 already_answered` (the captain has already accepted or rejected it: the answer stays). The update only changes a row that is still `PENDING`, so a captain's answer given a moment earlier is never overwritten. The frontend calls `withdrawApplication(id)` from `lib/api`.
 
+**`GET /api/v1/me/applications`** lists the signed-in player's own applications, newest first, in every status (so the player sees how each one ended), each with its listing (the author's public profile, never Discord):
+
+```json
+{ "applications": [ { "id": "…", "listingId": "…", "applicantId": "…", "note": null, "status": "REJECTED", "respondedAt": "…", "createdAt": "…", "listing": { "id": "…", "title": "…", "status": "ACTIVE", "author": { … } } } ] }
+```
+
+**`GET /api/v1/listings/{id}/applications`** lists the applications to the signed-in player's own listing (active or closed), newest first, each with the applicant's public profile under `applicant`. The Discord tag is never included: it will be shared only after acceptance (#55). Another player's listing is `403 not_owner`, an unknown one `404 not_found`. Without a filter withdrawn applications are left out.
+
+Both take an optional `status` filter: `PENDING`, `ACCEPTED`, `REJECTED`, `WITHDRAWN`, as `a,b` or repeated (`?status=PENDING` for the captain's incoming requests); an unknown value is `400 invalid_field` (`field: "status"`). The lists aren't paged: there are few applications per player and per listing. The frontend calls `listMyApplications({ status })` and `listListingApplications(listingId, { status })` from `lib/api`.
+
 ### Calling the API from the frontend (CORS)
 
 The browser may call the API only from origins in `CORS_ALLOWED_ORIGINS`. In development it defaults to the Vite servers (`http://localhost:5173`, `:4173`), so nothing needs configuring locally. Requests must send cookies, or `refresh` / `logout` won't see the refresh token. The frontend's API client (`frontend/src/lib/api`, see [frontend/README.md](../frontend/README.md#calling-the-api)) already does this, and reads the API address from `VITE_API_URL`:
@@ -391,7 +403,7 @@ TEST_DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:54322/postgres go tes
 1. **01 Health & validation**: validation errors, missing/invalid tokens, CORS. Runs on its own.
 2. **02 Sign-up: request code**: sends a code to a new address. If the API has `RESEND_API_KEY` set (real emails), first put **your own address** in the environment variable **`testEmail`**: each run uses a `+` alias of it (`you+pm1795…@gmail.com`), which arrives in your normal inbox. Resend rejects `@example.com`, which the collection uses when `testEmail` is empty; that works only without `RESEND_API_KEY`.
 3. Copy the code from the inbox (or, without `RESEND_API_KEY`, from the server log: `Twój kod TeamON: 123456`) into the environment variable **`otp_code`**.
-4. **03 Sign-up: finish**: verify, registration (with its validation errors), `/me`, saving the profile (with a validation error), the public profile, the player's status, listings (create, search, update, patch with its validation errors, applications, close, delete), an avatar upload with a crop, refresh, logout, password login. The avatar requests send `postman/avatar.png`: in Postman set **Settings → General → Working directory** to `backend/postman` (or pick the file again in the request).
+4. **03 Sign-up: finish**: verify, registration (with its validation errors), `/me`, saving the profile (with a validation error), the public profile, the player's status, listings (create, search, update, patch with its validation errors, applications and their lists, close, delete), an avatar upload with a crop, refresh, logout, password login. The avatar requests send `postman/avatar.png`: in Postman set **Settings → General → Working directory** to `backend/postman` (or pick the file again in the request).
 5. **04 Lockout** (optional): 5 wrong passwords, then checks the right one is refused. That account stays locked for 15 minutes.
 6. **05 Delete account** (optional): signs in, deletes the account and checks that nothing works with it any more. Run it instead of 04: a locked account can't sign in with its password.
 

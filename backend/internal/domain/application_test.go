@@ -2,6 +2,7 @@ package domain
 
 import (
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -23,5 +24,24 @@ func TestApplicationInputNormalize(t *testing.T) {
 	var fe *FieldError
 	if !errors.As(err, &fe) || fe.Field != "note" {
 		t.Errorf("too long note: error = %v, want a FieldError for note", err)
+	}
+}
+
+func TestParseApplicationStatuses(t *testing.T) {
+	def := []string{"PENDING"}
+	got, err := ParseApplicationStatuses([]string{" accepted", "", "PENDING", "Accepted"}, def)
+	if err != nil || !slices.Equal(got, []string{"ACCEPTED", "PENDING"}) {
+		t.Errorf("ParseApplicationStatuses() = %v, %v", got, err)
+	}
+	if got, err := ParseApplicationStatuses(nil, def); err != nil || !slices.Equal(got, def) {
+		t.Errorf("no filter = %v, %v; want the default", got, err)
+	}
+	_, err = ParseApplicationStatuses([]string{"DONE"}, def)
+	var fe *FieldError
+	if !errors.As(err, &fe) || fe.Field != "status" {
+		t.Errorf("unknown status: error = %v, want a FieldError for status", err)
+	}
+	if all := AllApplicationStatuses(); len(all) != 4 {
+		t.Errorf("AllApplicationStatuses() = %v", all)
 	}
 }

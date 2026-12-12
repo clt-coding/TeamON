@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { applyToListing, withdrawApplication } from "./applications";
+import { applyToListing, listListingApplications, listMyApplications, withdrawApplication } from "./applications";
 import { API_URL, setAccessToken } from "./client";
 import { fetchCall, jsonResponse, mockFetch } from "./testUtils";
-import type { Application } from "./types";
+import type { Application, Listing, PublicPlayerProfile } from "./types";
 
 const listingId = "5c0ffee0-0000-4000-8000-000000000002";
 
@@ -74,5 +74,97 @@ describe("withdrawApplication", () => {
   ])("throws %i %s", async (status, code) => {
     mockFetch(jsonResponse(status, { error: "nope", code }));
     await expect(withdrawApplication(application.id)).rejects.toMatchObject({ status, code });
+  });
+});
+
+const profile: PublicPlayerProfile = {
+  userId: "8b6f0d2e-0000-4000-8000-000000000001",
+  username: "nyxie",
+  riotId: "Nyx#EUW",
+  countryCode: "PL",
+  rank: "GOLD",
+  rankDivision: 2,
+  positions: ["MID"],
+  languages: ["PL"],
+  gender: "UNSPECIFIED",
+  age: null,
+  yearsPlaying: null,
+  voiceChat: "ANY",
+  playStyle: "CASUAL",
+  lookingNow: true,
+  bio: null,
+  favoriteChampions: [],
+  interests: [],
+  avatarUrl: "/api/v1/avatars/av1",
+  status: "ONLINE",
+  createdAt: "2026-12-09T14:00:00Z",
+  updatedAt: "2026-12-09T14:00:00Z",
+};
+
+const listing: Listing = {
+  id: listingId,
+  type: "DUO",
+  title: "Duo na wieczór",
+  description: "",
+  roles: ["SUPPORT"],
+  slots: 1,
+  gameModes: ["SOLO_DUO"],
+  minRank: null,
+  maxRank: null,
+  languages: [],
+  commitment: "ONE_DAY",
+  voiceRequired: false,
+  status: "ACTIVE",
+  closedAt: null,
+  createdAt: "2026-12-12T13:00:00Z",
+  updatedAt: "2026-12-12T13:00:00Z",
+  author: profile,
+};
+
+describe("listMyApplications", () => {
+  it("GETs the player's applications with full avatar URLs", async () => {
+    const fetch = mockFetch(jsonResponse(200, { applications: [{ ...application, listing }] }));
+
+    const list = await listMyApplications();
+
+    expect(fetchCall(fetch).url).toBe(`${API_URL}/api/v1/me/applications`);
+    expect(list[0]).toMatchObject({ id: application.id, listing: { id: listingId } });
+    expect(list[0].listing.author.avatarUrl).toBe(`${API_URL}/api/v1/avatars/av1`);
+  });
+
+  it("sends the status filter", async () => {
+    const fetch = mockFetch(jsonResponse(200, { applications: [] }));
+    await expect(listMyApplications({ status: ["PENDING", "ACCEPTED"] })).resolves.toEqual([]);
+    expect(fetchCall(fetch).url).toBe(`${API_URL}/api/v1/me/applications?status=PENDING,ACCEPTED`);
+  });
+
+  it("throws invalid_field for an unknown status", async () => {
+    mockFetch(jsonResponse(400, { error: "nope", code: "invalid_field", field: "status" }));
+    await expect(listMyApplications()).rejects.toMatchObject({ status: 400, code: "invalid_field", field: "status" });
+  });
+});
+
+describe("listListingApplications", () => {
+  it("GETs the applications to a listing with the applicants' full avatar URLs", async () => {
+    const fetch = mockFetch(jsonResponse(200, { applications: [{ ...application, applicant: profile }] }));
+
+    const list = await listListingApplications(listingId, { status: ["PENDING"] });
+
+    expect(fetchCall(fetch).url).toBe(`${API_URL}/api/v1/listings/${listingId}/applications?status=PENDING`);
+    expect(list[0].applicant).toMatchObject({ username: "nyxie", avatarUrl: `${API_URL}/api/v1/avatars/av1` });
+  });
+
+  it("leaves out an empty filter", async () => {
+    const fetch = mockFetch(jsonResponse(200, { applications: [] }));
+    await listListingApplications(listingId, { status: [] });
+    expect(fetchCall(fetch).url).toBe(`${API_URL}/api/v1/listings/${listingId}/applications`);
+  });
+
+  it.each([
+    [403, "not_owner"],
+    [404, "not_found"],
+  ])("throws %i %s", async (status, code) => {
+    mockFetch(jsonResponse(status, { error: "nope", code }));
+    await expect(listListingApplications(listingId)).rejects.toMatchObject({ status, code });
   });
 });
