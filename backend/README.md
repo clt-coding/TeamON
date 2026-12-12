@@ -94,6 +94,7 @@ Never edit a migration that is already on `main`: it has been applied and won't 
 | POST   | `/api/v1/listings/{id}/close` | access token\* | closes the author's listing                                |
 | DELETE | `/api/v1/listings/{id}`       | access token\* | deletes a listing (author or admin); `204`; see below      |
 | GET    | `/api/v1/me/listings`         | access token\* | the signed-in player's own listings, active and closed     |
+| POST   | `/api/v1/listings/{id}/applications` | access token\* | `{note?}` → applies to an active listing; `201`; see below |
 
 \* Also needs a finished registration, otherwise `403 registration_incomplete`.
 
@@ -327,6 +328,25 @@ An admin is made by hand in the database (Supabase SQL editor): `update users se
 
 An invalid parameter returns `400 invalid_field` with its name in `field`. **`GET /api/v1/me/listings`** takes the same parameters (without `author`) plus `status` (`ACTIVE`, `CLOSED` or both, the default) and returns the player's own listings.
 
+### Applications
+
+**`POST /api/v1/listings/{id}/applications`** applies the signed-in player to a listing. The body is optional: `{"note": "…"}` (a message to the captain, up to 500 characters) or nothing at all. The answer is `201`:
+
+```json
+{ "application": { "id": "…", "listingId": "…", "applicantId": "…", "note": "Gram supportem", "status": "PENDING", "createdAt": "2026-12-12T14:00:00Z" } }
+```
+
+| Status | `code`             | When                                                                     |
+| ------ | ------------------ | ------------------------------------------------------------------------ |
+| 400    | `invalid_field`    | `note` longer than 500 characters (`field: "note"`)                      |
+| 403    | `own_listing`      | the player is the listing's author                                       |
+| 404    | `not_found`        | unknown or malformed listing id                                          |
+| 409    | `listing_closed`   | the listing is `CLOSED`                                                  |
+| 409    | `discord_required` | no Discord username in the player's profile (`PUT /api/v1/me/profile`) |
+| 409    | `already_applied`  | the player already has a `PENDING` or `ACCEPTED` application to it       |
+
+After a `REJECTED` or `WITHDRAWN` application the player may apply again. The database checks the rules too, so two requests at once can't get around them: the unique index `applications_open_key` (one open application per player and listing), the trigger `applications_not_own_listing`, and the insert itself, which only inserts into an `ACTIVE` listing. The frontend calls `applyToListing(id, note?)` from `lib/api`.
+
 ### Calling the API from the frontend (CORS)
 
 The browser may call the API only from origins in `CORS_ALLOWED_ORIGINS`. In development it defaults to the Vite servers (`http://localhost:5173`, `:4173`), so nothing needs configuring locally. Requests must send cookies, or `refresh` / `logout` won't see the refresh token. The frontend's API client (`frontend/src/lib/api`, see [frontend/README.md](../frontend/README.md#calling-the-api)) already does this, and reads the API address from `VITE_API_URL`:
@@ -368,7 +388,7 @@ TEST_DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:54322/postgres go tes
 1. **01 Health & validation**: validation errors, missing/invalid tokens, CORS. Runs on its own.
 2. **02 Sign-up: request code**: sends a code to a new address. If the API has `RESEND_API_KEY` set (real emails), first put **your own address** in the environment variable **`testEmail`**: each run uses a `+` alias of it (`you+pm1795…@gmail.com`), which arrives in your normal inbox. Resend rejects `@example.com`, which the collection uses when `testEmail` is empty; that works only without `RESEND_API_KEY`.
 3. Copy the code from the inbox (or, without `RESEND_API_KEY`, from the server log: `Twój kod TeamON: 123456`) into the environment variable **`otp_code`**.
-4. **03 Sign-up: finish**: verify, registration (with its validation errors), `/me`, saving the profile (with a validation error), the public profile, the player's status, listings (create, search, update, patch with its validation errors, close, delete), an avatar upload with a crop, refresh, logout, password login. The avatar requests send `postman/avatar.png`: in Postman set **Settings → General → Working directory** to `backend/postman` (or pick the file again in the request).
+4. **03 Sign-up: finish**: verify, registration (with its validation errors), `/me`, saving the profile (with a validation error), the public profile, the player's status, listings (create, search, update, patch with its validation errors, applications, close, delete), an avatar upload with a crop, refresh, logout, password login. The avatar requests send `postman/avatar.png`: in Postman set **Settings → General → Working directory** to `backend/postman` (or pick the file again in the request).
 5. **04 Lockout** (optional): 5 wrong passwords, then checks the right one is refused. That account stays locked for 15 minutes.
 6. **05 Delete account** (optional): signs in, deletes the account and checks that nothing works with it any more. Run it instead of 04: a locked account can't sign in with its password.
 

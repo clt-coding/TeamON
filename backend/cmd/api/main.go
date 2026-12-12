@@ -108,6 +108,7 @@ func newRouter(cfg *config.Config, log *slog.Logger, pool db) http.Handler {
 	tokens := jwt.NewManager(cfg.JWTSecret, cfg.JWTAccessTTL)
 	sessions := repository.NewSessionRepository(pool)
 	users := repository.NewUserRepository(pool)
+	listings := repository.NewListingRepository(pool)
 
 	authService := service.NewAuthService(service.AuthDeps{
 		Users:     users,
@@ -130,7 +131,8 @@ func newRouter(cfg *config.Config, log *slog.Logger, pool db) http.Handler {
 			TrustProxy:    cfg.TrustProxy,
 		}, log),
 		Profile:  handler.NewProfile(service.NewProfileService(repository.NewProfileRepository(pool)), log),
-		Listings: handler.NewListing(service.NewListingService(repository.NewListingRepository(pool), users), log),
+		Listings: handler.NewListing(service.NewListingService(listings, users), log),
+		Apps:     handler.NewApplication(service.NewApplicationService(repository.NewApplicationRepository(pool), listings), log),
 		Avatars:  handler.NewAvatar(service.NewAvatarService(repository.NewAvatarRepository(pool)), log),
 		Presence: handler.NewPresence(service.NewPresenceService(repository.NewPresenceRepository(pool)), log),
 		Tokens:   tokens,

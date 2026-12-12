@@ -123,6 +123,13 @@ func (listingStub) Close(context.Context, string, string) (*domain.Listing, erro
 }
 func (listingStub) Delete(context.Context, string, string) error { return nil }
 
+// applicationStub accepts every application.
+type applicationStub struct{}
+
+func (applicationStub) Apply(context.Context, string, string, domain.ApplicationInput) (*domain.Application, error) {
+	return &domain.Application{ID: "a1"}, nil
+}
+
 // avatarStub knows one avatar, "known".
 type avatarStub struct{}
 
@@ -146,6 +153,7 @@ func TestRoutes(t *testing.T) {
 		Auth:        handler.NewAuth(authStub{}, handler.AuthOptions{}, log),
 		Profile:     handler.NewProfile(profileStub{}, log),
 		Listings:    handler.NewListing(listingStub{}, log),
+		Apps:        handler.NewApplication(applicationStub{}, log),
 		Avatars:     handler.NewAvatar(avatarStub{}, log),
 		Presence:    handler.NewPresence(presenceStub{}, log),
 		Sessions:    sessionStub{},
@@ -235,6 +243,10 @@ func TestRoutes(t *testing.T) {
 		{http.MethodPatch, "/api/v1/listings/known", "", http.StatusUnauthorized},
 		{http.MethodPatch, "/api/v1/listings/known", "registered", http.StatusOK},
 		{http.MethodPatch, "/api/v1/listings/known/close", "registered", http.StatusMethodNotAllowed},
+		{http.MethodPost, "/api/v1/listings/known/applications", "", http.StatusUnauthorized},
+		{http.MethodPost, "/api/v1/listings/known/applications", "good", http.StatusForbidden},
+		{http.MethodPost, "/api/v1/listings/known/applications", "registered", http.StatusCreated},
+		{http.MethodGet, "/api/v1/listings/known/applications", "registered", http.StatusMethodNotAllowed},
 		{http.MethodGet, "/api/v1/me/listings", "", http.StatusUnauthorized},
 		{http.MethodGet, "/api/v1/me/listings", "good", http.StatusForbidden},
 		{http.MethodGet, "/api/v1/me/listings", "registered", http.StatusOK},
@@ -314,6 +326,7 @@ func TestRoutesEndedSession(t *testing.T) {
 		Auth:     handler.NewAuth(authStub{}, handler.AuthOptions{}, log),
 		Profile:  handler.NewProfile(profileStub{}, log),
 		Listings: handler.NewListing(listingStub{}, log),
+		Apps:     handler.NewApplication(applicationStub{}, log),
 		Avatars:  handler.NewAvatar(avatarStub{}, log),
 		Presence: handler.NewPresence(presenceStub{}, log),
 		Tokens:   tokens{},
@@ -324,6 +337,7 @@ func TestRoutesEndedSession(t *testing.T) {
 		"POST /auth/register", "GET /me", "DELETE /me", "GET /me/profile", "PUT /me/profile", "GET /players/nyxie",
 		"POST /me/heartbeat", "PUT /me/status", "PUT /me/avatar", "DELETE /me/avatar", "GET /listings", "POST /listings",
 		"GET /listings/known", "PUT /listings/known", "PATCH /listings/known", "DELETE /listings/known", "POST /listings/known/close", "GET /me/listings",
+		"POST /listings/known/applications",
 	} {
 		method, path, _ := strings.Cut(route, " ")
 		r := httptest.NewRequest(method, "/api/v1"+path, strings.NewReader(`{}`))
