@@ -37,12 +37,18 @@ func (e *FieldError) Error() string {
 	return e.Field + ": " + e.Message
 }
 
-// Errors of listings and avatars.
+// Errors of listings, applications and avatars.
 var (
 	ErrProfileRequired = errors.New("save your profile before posting a listing")
 	ErrTooManyListings = errors.New("you can have at most 5 active listings: close one first")
 	ErrNotOwner        = errors.New("only the author can change this listing")
 	ErrListingClosed   = errors.New("the listing is closed")
+
+	ErrDiscordRequired = errors.New("add your Discord username to your profile first")
+	ErrOwnListing      = errors.New("you can't apply to your own listing")
+	ErrAlreadyApplied  = errors.New("you have already applied to this listing")
+	ErrNotApplicant    = errors.New("this is not your application")
+	ErrAlreadyAnswered = errors.New("the application has already been answered")
 
 	ErrUnsupportedImage = errors.New("upload a JPEG, PNG, WebP or GIF image")
 	ErrImageTooLarge    = errors.New("the image is too large: at most 10 MB and 25 megapixels")

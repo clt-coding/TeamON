@@ -166,6 +166,36 @@ func TestUserDeleteRemovesEverything(t *testing.T) {
 	}
 }
 
+// Deleting a listing removes its applications and their chats (on delete
+// cascade in the schema), and nothing else: both players and the
+// applicant's other applications stay.
+func TestListingDeleteRemovesApplications(t *testing.T) {
+	db := testDB(t)
+	ctx := context.Background()
+	captain, applicant, other := newFullAccount(t, db), newFullAccount(t, db), newFullAccount(t, db)
+	gone := apply(t, db, applicant, captain)
+	kept := apply(t, db, applicant, other)
+
+	if err := NewListingRepository(db).Delete(ctx, captain.listing); err != nil {
+		t.Fatalf("Delete() error = %v", err)
+	}
+	if n := count(t, db, `select count(*) from applications where listing_id = $1`, captain.listing); n != 0 {
+		t.Errorf("applications of the deleted listing = %d, want 0", n)
+	}
+	if n := count(t, db, `select count(*) from chat_messages where application_id = $1`, gone); n != 0 {
+		t.Errorf("chat messages of its application = %d, want 0", n)
+	}
+	if n := count(t, db, `select count(*) from applications where id = $1`, kept); n != 1 {
+		t.Errorf("application to another listing: %d rows, want 1", n)
+	}
+	if n := count(t, db, `select count(*) from chat_messages where application_id = $1`, kept); n != 2 {
+		t.Errorf("chat messages of another application = %d, want 2", n)
+	}
+	if n := count(t, db, `select count(*) from users where id = any($1::uuid[])`, []string{captain.id, applicant.id}); n != 2 {
+		t.Errorf("players after deleting the listing = %d, want 2", n)
+	}
+}
+
 func TestUserDeleteFreesEmailAndUsername(t *testing.T) {
 	db := testDB(t)
 	users := NewUserRepository(db)

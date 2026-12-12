@@ -287,6 +287,8 @@ func TestListingErrors(t *testing.T) {
 		{"close, unknown", func(l *Listing) http.HandlerFunc { return l.Close }, request{method: "POST", signedIn: true}, domain.ErrNotFound, 404, "not_found"},
 		{"delete, not signed in", func(l *Listing) http.HandlerFunc { return l.Delete }, request{method: "DELETE"}, nil, 401, "unauthorized"},
 		{"delete, someone else's", func(l *Listing) http.HandlerFunc { return l.Delete }, request{method: "DELETE", signedIn: true}, domain.ErrNotOwner, 403, "not_owner"},
+		{"delete, unknown", func(l *Listing) http.HandlerFunc { return l.Delete }, request{method: "DELETE", signedIn: true}, domain.ErrNotFound, 404, "not_found"},
+		{"delete, database", func(l *Listing) http.HandlerFunc { return l.Delete }, request{method: "DELETE", signedIn: true}, errors.New("boom"), 500, "internal_error"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

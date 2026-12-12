@@ -20,6 +20,11 @@ var serviceErrors = []struct {
 	{domain.ErrListingClosed, http.StatusConflict, "listing_closed"},
 	{domain.ErrProfileRequired, http.StatusConflict, "profile_required"},
 	{domain.ErrTooManyListings, http.StatusConflict, "too_many_listings"},
+	{domain.ErrOwnListing, http.StatusForbidden, "own_listing"},
+	{domain.ErrDiscordRequired, http.StatusConflict, "discord_required"},
+	{domain.ErrAlreadyApplied, http.StatusConflict, "already_applied"},
+	{domain.ErrNotApplicant, http.StatusForbidden, "not_applicant"},
+	{domain.ErrAlreadyAnswered, http.StatusConflict, "already_answered"},
 	{domain.ErrImageTooLarge, http.StatusRequestEntityTooLarge, "image_too_large"},
 	{domain.ErrUnsupportedImage, http.StatusUnsupportedMediaType, "unsupported_image"},
 }

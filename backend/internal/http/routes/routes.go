@@ -16,6 +16,7 @@ type Deps struct {
 	Auth        *handler.Auth
 	Profile     *handler.Profile
 	Listings    *handler.Listing
+	Apps        *handler.Application
 	Avatars     *handler.Avatar
 	Presence    *handler.Presence
 	Tokens      middleware.TokenParser
@@ -67,6 +68,9 @@ func New(d Deps) http.Handler {
 	mux.Handle("DELETE /api/v1/listings/{id}", registered(d.Listings.Delete))
 	mux.Handle("POST /api/v1/listings/{id}/close", registered(d.Listings.Close))
 	mux.Handle("GET /api/v1/me/listings", registered(d.Listings.ListMine))
+
+	mux.Handle("POST /api/v1/listings/{id}/applications", registered(d.Apps.Apply))
+	mux.Handle("POST /api/v1/applications/{id}/withdraw", registered(d.Apps.Withdraw))
 
 	return middleware.Logger(d.Log)(middleware.CORS(d.CORSOrigins)(mux))
 }

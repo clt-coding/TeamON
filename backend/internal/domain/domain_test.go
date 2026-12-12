@@ -92,3 +92,11 @@ func TestUserRegistrationComplete(t *testing.T) {
 		t.Error("RegistrationComplete() = false for a registered user")
 	}
 }
+
+func TestUserIsAdmin(t *testing.T) {
+	for role, want := range map[Role]bool{RoleAdmin: true, RolePlayer: false, "": false} {
+		if got := (&User{Role: role}).IsAdmin(); got != want {
+			t.Errorf("IsAdmin() for role %q = %v, want %v", role, got, want)
+		}
+	}
+}

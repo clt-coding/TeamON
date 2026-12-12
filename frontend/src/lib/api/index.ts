@@ -11,6 +11,7 @@ export {
   verifyEmailCode,
 } from "./auth";
 export type { RegisterInput } from "./auth";
+export { APPLICATION_LIMITS, applyToListing, withdrawApplication } from "./applications";
 export { AVATAR_LIMITS, deleteAvatar, uploadAvatar } from "./avatar";
 export type { AvatarCrop } from "./avatar";
 export { getHealth } from "./health";
@@ -36,6 +37,7 @@ export {
   updateMyProfile,
 } from "./profile";
 export {
+  APPLICATION_STATUSES,
   COMMITMENTS,
   GAME_MODES,
   GENDERS,
@@ -50,6 +52,8 @@ export {
 } from "./types";
 export type {
   ApiErrorCode,
+  Application,
+  ApplicationStatus,
   AuthErrorCode,
   AuthResponse,
   Commitment,

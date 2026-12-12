@@ -53,6 +53,11 @@ export type ApiErrorCode =
   | "listing_closed"
   | "profile_required"
   | "too_many_listings"
+  | "own_listing"
+  | "discord_required"
+  | "already_applied"
+  | "not_applicant"
+  | "already_answered"
   | "image_too_large"
   | "unsupported_image"
   | "internal_error"
@@ -211,6 +216,23 @@ export interface Listing {
   updatedAt: string;
   /** The author's public profile (never their Discord). */
   author: PublicPlayerProfile;
+}
+
+export const APPLICATION_STATUSES = ["PENDING", "ACCEPTED", "REJECTED", "WITHDRAWN"] as const;
+export type ApplicationStatus = (typeof APPLICATION_STATUSES)[number];
+
+/** A player's application to a listing (POST /api/v1/listings/{id}/applications). */
+export interface Application {
+  id: string;
+  listingId: string;
+  applicantId: string;
+  /** Optional message to the listing's author. */
+  note: string | null;
+  status: ApplicationStatus;
+  /** ISO 8601: when it left PENDING (answered or withdrawn); null while pending. */
+  respondedAt: string | null;
+  /** ISO 8601: when it was sent. */
+  createdAt: string;
 }
 
 /**

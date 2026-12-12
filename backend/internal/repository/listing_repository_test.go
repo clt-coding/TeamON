@@ -102,16 +102,14 @@ func TestListingLifecycle(t *testing.T) {
 		t.Errorf("Close() twice: error = %v, want ErrNotFound", err)
 	}
 
-	if err := listings.Delete(ctx, created.ID, other); !errors.Is(err, domain.ErrNotFound) {
-		t.Errorf("Delete() by someone else: error = %v, want ErrNotFound", err)
-	}
-	if err := listings.Delete(ctx, created.ID, captain); err != nil {
+	// Delete doesn't check the author: the service does (captain or admin).
+	if err := listings.Delete(ctx, created.ID); err != nil {
 		t.Fatalf("Delete() error = %v", err)
 	}
 	if _, err := listings.GetByID(ctx, created.ID); !errors.Is(err, domain.ErrNotFound) {
 		t.Errorf("GetByID() after Delete: error = %v, want ErrNotFound", err)
 	}
-	if err := listings.Delete(ctx, created.ID, captain); !errors.Is(err, domain.ErrNotFound) {
+	if err := listings.Delete(ctx, created.ID); !errors.Is(err, domain.ErrNotFound) {
 		t.Errorf("Delete() twice: error = %v, want ErrNotFound", err)
 	}
 }
@@ -156,7 +154,7 @@ func TestListingDatabaseErrors(t *testing.T) {
 	if _, err := listings.GetByID(ctx, unknownID); err == nil || errors.Is(err, domain.ErrNotFound) {
 		t.Errorf("GetByID() error = %v, want a database error", err)
 	}
-	if err := listings.Delete(ctx, unknownID, unknownID); err == nil || errors.Is(err, domain.ErrNotFound) {
+	if err := listings.Delete(ctx, unknownID); err == nil || errors.Is(err, domain.ErrNotFound) {
 		t.Errorf("Delete() error = %v, want a database error", err)
 	}
 	if _, err := listings.List(ctx, domain.ListingFilter{Statuses: []string{"ACTIVE"}, Limit: 1}); err == nil {
