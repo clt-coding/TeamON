@@ -132,10 +132,11 @@ func (r *ListingRepository) Close(ctx context.Context, id, captainID string) (*d
 		from l`+listingJoins, id, captainID))
 }
 
-// Delete removes a listing of the captain (and its applications).
-// domain.ErrNotFound when they have no such listing.
-func (r *ListingRepository) Delete(ctx context.Context, id, captainID string) error {
-	tag, err := r.db.Exec(ctx, `delete from listings where id = $1 and captain_id = $2`, id, captainID)
+// Delete removes a listing; the database removes its applications and their
+// chats with it (on delete cascade). It doesn't check who asks: the service
+// does (the captain or an admin). domain.ErrNotFound for an unknown id.
+func (r *ListingRepository) Delete(ctx context.Context, id string) error {
+	tag, err := r.db.Exec(ctx, `delete from listings where id = $1`, id)
 	if err != nil {
 		return err
 	}

@@ -92,7 +92,11 @@ export async function closeListing(id: string, signal?: AbortSignal): Promise<Li
   return withFullAuthorAvatar(res.listing);
 }
 
-/** Deletes the player's own listing for good. */
+/**
+ * Deletes a listing for good, with its applications. Works for the author
+ * and for an admin (`me.role === "ADMIN"`); anyone else gets ApiError 403
+ * `not_owner`. Ask for a confirmation first: there is no way back.
+ */
 export async function deleteListing(id: string, signal?: AbortSignal): Promise<void> {
   await apiCall<void>(listingPath(id), { method: "DELETE", signal });
 }

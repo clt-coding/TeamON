@@ -23,6 +23,11 @@ type User struct {
 	CreatedAt               time.Time
 }
 
+// IsAdmin reports whether the user is an administrator (users.role = 'ADMIN').
+func (u *User) IsAdmin() bool {
+	return u.Role == RoleAdmin
+}
+
 // RegistrationComplete reports whether the user has submitted the
 // registration form. Until then they may only finish signing up.
 func (u *User) RegistrationComplete() bool {

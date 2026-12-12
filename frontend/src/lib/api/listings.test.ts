@@ -255,6 +255,14 @@ describe("closeListing and deleteListing", () => {
     expect(call.url).toBe(`${API_URL}/api/v1/listings/${listing.id}`);
     expect(call.method).toBe("DELETE");
   });
+
+  it.each([
+    [403, "not_owner"],
+    [404, "not_found"],
+  ])("deleteListing throws %i %s", async (status, code) => {
+    mockFetch(jsonResponse(status, { error: "nope", code }));
+    await expect(deleteListing(listing.id)).rejects.toMatchObject({ status, code });
+  });
 });
 
 describe("toListingInput", () => {

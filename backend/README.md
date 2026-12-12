@@ -92,7 +92,7 @@ Never edit a migration that is already on `main`: it has been applied and won't 
 | PUT    | `/api/v1/listings/{id}`       | access token\* | replaces the author's active listing                       |
 | PATCH  | `/api/v1/listings/{id}`       | access token\* | changes only the given fields of the author's listing      |
 | POST   | `/api/v1/listings/{id}/close` | access token\* | closes the author's listing                                |
-| DELETE | `/api/v1/listings/{id}`       | access token\* | deletes the author's listing; `204`                        |
+| DELETE | `/api/v1/listings/{id}`       | access token\* | deletes a listing (author or admin); `204`; see below      |
 | GET    | `/api/v1/me/listings`         | access token\* | the signed-in player's own listings, active and closed     |
 
 \* Also needs a finished registration, otherwise `403 registration_incomplete`.
@@ -302,7 +302,11 @@ Input is cleaned like the profile's, and an invalid field returns `400 invalid_f
 { "title": "Szukamy junglera na wieczór", "maxRank": null }
 ```
 
-Only the author may change a listing: `PUT`, `PATCH`, **`POST /api/v1/listings/{id}/close`** and **`DELETE /api/v1/listings/{id}`** (`204`, also deletes its applications) return `403 not_owner` for someone else's. `PUT` and `PATCH` work only on an `ACTIVE` listing (`409 listing_closed`); closing a closed one returns it unchanged. An unknown id is `404 not_found`.
+Only the author may change a listing: `PUT`, `PATCH` and **`POST /api/v1/listings/{id}/close`** return `403 not_owner` for someone else's. `PUT` and `PATCH` work only on an `ACTIVE` listing (`409 listing_closed`); closing a closed one returns it unchanged. An unknown id is `404 not_found`.
+
+**`DELETE /api/v1/listings/{id}`** (no body) deletes a listing for good, active or closed: `204`. The author may delete it, and so may an admin (`users.role = 'ADMIN'`, shown as `role` in `GET /api/v1/me`); any other player gets `403 not_owner`. The role is read from the database on every request, so there is nothing in the token to refresh. An unknown or malformed id is `404 not_found`, also when it was deleted already. The database deletes the listing's applications and their chat messages with it (`applications.listing_id` and `chat_messages.application_id` are `on delete cascade`; `TestListingDeleteRemovesApplications` checks it). The frontend calls `deleteListing(id)` from `lib/api` and should ask for a confirmation first.
+
+An admin is made by hand in the database (Supabase SQL editor): `update users set role = 'ADMIN' where username = '…';`.
 
 **`GET /api/v1/listings`** returns active listings, newest first: `{"listings": [...], "nextCursor": "…"}`. For the next page send the same filters plus `cursor=<nextCursor>`; it's `null` on the last page. The cursor marks the last listing seen, so new listings posted meanwhile don't shift pages (no duplicates, no gaps). All filters are optional; lists are `a,b` or a repeated parameter (`roles=MID&roles=TOP`) and match any of their values:
 

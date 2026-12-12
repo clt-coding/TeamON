@@ -3933,7 +3933,7 @@
                 "{{listingId}}"
               ]
             },
-            "description": ""
+            "description": "Deletes the listing for good, with its applications and their chats (on delete cascade). Allowed for the author and for an admin (users.role = 'ADMIN'); any other player gets 403 not_owner. 204 with no body."
           },
           "event": [
             {

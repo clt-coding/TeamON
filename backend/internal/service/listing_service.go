@@ -13,16 +13,23 @@ type ListingStore interface {
 	GetByID(ctx context.Context, id string) (*domain.Listing, error)
 	Update(ctx context.Context, id, captainID string, in domain.ListingInput) (*domain.Listing, error)
 	Close(ctx context.Context, id, captainID string) (*domain.Listing, error)
-	Delete(ctx context.Context, id, captainID string) error
+	Delete(ctx context.Context, id string) error
 	List(ctx context.Context, f domain.ListingFilter) ([]domain.Listing, error)
+}
+
+// UserLookup reads accounts, here to check the role (implemented by
+// *repository.UserRepository).
+type UserLookup interface {
+	GetByID(ctx context.Context, id string) (*domain.User, error)
 }
 
 type ListingService struct {
 	listings ListingStore
+	users    UserLookup
 }
 
-func NewListingService(listings ListingStore) *ListingService {
-	return &ListingService{listings: listings}
+func NewListingService(listings ListingStore, users UserLookup) *ListingService {
+	return &ListingService{listings: listings, users: users}
 }
 
 // ListingPage is one page of a listing search. NextCursor is "" on the last
@@ -138,12 +145,25 @@ func (s *ListingService) Close(ctx context.Context, userID, id string) (*domain.
 	return s.listings.Close(ctx, id, userID)
 }
 
-// Delete removes the player's own listing (with its applications).
+// Delete removes a listing in any status, with its applications. The author
+// may delete it, and so may an admin; anyone else gets
+// domain.ErrNotOwner. The role is read from the database on every call,
+// so taking it away works at once.
 func (s *ListingService) Delete(ctx context.Context, userID, id string) error {
-	if _, err := s.own(ctx, userID, id); err != nil {
+	l, err := s.Get(ctx, id)
+	if err != nil {
 		return err
 	}
-	return s.listings.Delete(ctx, id, userID)
+	if l.Author.UserID != userID {
+		u, err := s.users.GetByID(ctx, userID)
+		if err != nil {
+			return err
+		}
+		if !u.IsAdmin() {
+			return domain.ErrNotOwner
+		}
+	}
+	return s.listings.Delete(ctx, id)
 }
 
 // own returns the listing if the player wrote it.

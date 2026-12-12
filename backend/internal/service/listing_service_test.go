@@ -54,9 +54,9 @@ func (f *fakeListings) Close(_ context.Context, id, captainID string) (*domain.L
 	return f.listing, f.err
 }
 
-func (f *fakeListings) Delete(_ context.Context, id, captainID string) error {
+func (f *fakeListings) Delete(_ context.Context, id string) error {
 	f.calls = append(f.calls, "Delete")
-	f.gotID, f.gotUserID = id, captainID
+	f.gotID = id
 	return f.err
 }
 
@@ -76,7 +76,7 @@ func validInput() domain.ListingInput {
 
 func TestListingCreate(t *testing.T) {
 	store := &fakeListings{listing: listingBy("u1", "ACTIVE")}
-	got, err := NewListingService(store).Create(context.Background(), "u1", validInput())
+	got, err := NewListingService(store, nil).Create(context.Background(), "u1", validInput())
 	if err != nil || got != store.listing {
 		t.Fatalf("Create() = %v, %v", got, err)
 	}
@@ -85,7 +85,7 @@ func TestListingCreate(t *testing.T) {
 	}
 
 	store = &fakeListings{}
-	_, err = NewListingService(store).Create(context.Background(), "u1", domain.ListingInput{})
+	_, err = NewListingService(store, nil).Create(context.Background(), "u1", domain.ListingInput{})
 	var fe *domain.FieldError
 	if !errors.As(err, &fe) || len(store.calls) != 0 {
 		t.Errorf("invalid input: error = %v, calls %v; want a FieldError and no save", err, store.calls)
@@ -94,7 +94,7 @@ func TestListingCreate(t *testing.T) {
 
 func TestListingGet(t *testing.T) {
 	store := &fakeListings{listing: listingBy("u1", "CLOSED")}
-	svc := NewListingService(store)
+	svc := NewListingService(store, nil)
 	if got, err := svc.Get(context.Background(), listingID); err != nil || got != store.listing || store.gotID != listingID {
 		t.Errorf("Get() = %v, %v", got, err)
 	}
@@ -112,7 +112,7 @@ func TestListingListPages(t *testing.T) {
 
 	// One more than the limit: there is a next page.
 	store := &fakeListings{list: three}
-	page, err := NewListingService(store).List(context.Background(), domain.ListingQuery{Limit: "2", Status: []string{"CLOSED"}})
+	page, err := NewListingService(store, nil).List(context.Background(), domain.ListingQuery{Limit: "2", Status: []string{"CLOSED"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -127,7 +127,7 @@ func TestListingListPages(t *testing.T) {
 
 	// The last page.
 	store = &fakeListings{list: three[:2]}
-	page, err = NewListingService(store).List(context.Background(), domain.ListingQuery{Limit: "2"})
+	page, err = NewListingService(store, nil).List(context.Background(), domain.ListingQuery{Limit: "2"})
 	if err != nil || len(page.Listings) != 2 || page.NextCursor != "" {
 		t.Errorf("last page = %+v, %v; want 2 listings and no cursor", page, err)
 	}
@@ -135,21 +135,21 @@ func TestListingListPages(t *testing.T) {
 
 func TestListingListErrors(t *testing.T) {
 	store := &fakeListings{}
-	_, err := NewListingService(store).List(context.Background(), domain.ListingQuery{Limit: "0"})
+	_, err := NewListingService(store, nil).List(context.Background(), domain.ListingQuery{Limit: "0"})
 	var fe *domain.FieldError
 	if !errors.As(err, &fe) || len(store.calls) != 0 {
 		t.Errorf("invalid query: error = %v, calls %v", err, store.calls)
 	}
 
 	store = &fakeListings{err: errBoom}
-	if _, err := NewListingService(store).List(context.Background(), domain.ListingQuery{}); !errors.Is(err, errBoom) {
+	if _, err := NewListingService(store, nil).List(context.Background(), domain.ListingQuery{}); !errors.Is(err, errBoom) {
 		t.Errorf("database error = %v, want errBoom", err)
 	}
 }
 
 func TestListingListMine(t *testing.T) {
 	store := &fakeListings{list: []domain.Listing{}}
-	svc := NewListingService(store)
+	svc := NewListingService(store, nil)
 
 	page, err := svc.ListMine(context.Background(), "u1", domain.ListingQuery{Author: "someone"})
 	if err != nil || len(page.Listings) != 0 || page.NextCursor != "" {
@@ -175,7 +175,7 @@ func TestListingListMine(t *testing.T) {
 
 func TestListingUpdate(t *testing.T) {
 	store := &fakeListings{listing: listingBy("u1", "ACTIVE")}
-	got, err := NewListingService(store).Update(context.Background(), "u1", listingID, validInput())
+	got, err := NewListingService(store, nil).Update(context.Background(), "u1", listingID, validInput())
 	if err != nil || got != store.listing || store.gotID != listingID || store.gotUserID != "u1" || store.gotInput.Title != "Duo na wieczór" {
 		t.Errorf("Update() = %v, %v; saved %+v", got, err, store.gotInput)
 	}
@@ -198,7 +198,7 @@ func TestListingUpdateErrors(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			_, err := NewListingService(tt.store).Update(context.Background(), "u1", tt.id, tt.in)
+			_, err := NewListingService(tt.store, nil).Update(context.Background(), "u1", tt.id, tt.in)
 			if !tt.check(err) || slices.Contains(tt.store.calls, "Update") {
 				t.Errorf("Update() error = %v, calls %v", err, tt.store.calls)
 			}
@@ -208,31 +208,71 @@ func TestListingUpdateErrors(t *testing.T) {
 
 func TestListingClose(t *testing.T) {
 	store := &fakeListings{listing: listingBy("u1", "ACTIVE")}
-	if got, err := NewListingService(store).Close(context.Background(), "u1", listingID); err != nil || got != store.listing || !slices.Contains(store.calls, "Close") {
+	if got, err := NewListingService(store, nil).Close(context.Background(), "u1", listingID); err != nil || got != store.listing || !slices.Contains(store.calls, "Close") {
 		t.Errorf("Close() = %v, %v, calls %v", got, err, store.calls)
 	}
 
 	// Already closed: returned as it is.
 	store = &fakeListings{listing: listingBy("u1", "CLOSED")}
-	if got, err := NewListingService(store).Close(context.Background(), "u1", listingID); err != nil || got != store.listing || slices.Contains(store.calls, "Close") {
+	if got, err := NewListingService(store, nil).Close(context.Background(), "u1", listingID); err != nil || got != store.listing || slices.Contains(store.calls, "Close") {
 		t.Errorf("Close() of a closed listing = %v, %v, calls %v", got, err, store.calls)
 	}
 
 	store = &fakeListings{listing: listingBy("u2", "ACTIVE")}
-	if _, err := NewListingService(store).Close(context.Background(), "u1", listingID); !errors.Is(err, domain.ErrNotOwner) {
+	if _, err := NewListingService(store, nil).Close(context.Background(), "u1", listingID); !errors.Is(err, domain.ErrNotOwner) {
 		t.Errorf("Close() of someone else's: error = %v, want ErrNotOwner", err)
 	}
 }
 
 func TestListingDelete(t *testing.T) {
-	store := &fakeListings{listing: listingBy("u1", "CLOSED")}
-	if err := NewListingService(store).Delete(context.Background(), "u1", listingID); err != nil || !slices.Contains(store.calls, "Delete") || store.gotUserID != "u1" {
-		t.Errorf("Delete() error = %v, calls %v", err, store.calls)
+	player := &fakeUsers{user: &domain.User{ID: "u1", Role: domain.RolePlayer}}
+	admin := &fakeUsers{user: &domain.User{ID: "u1", Role: domain.RoleAdmin}}
+
+	tests := []struct {
+		name       string
+		listing    *domain.Listing
+		users      *fakeUsers
+		storeErr   error
+		wantErr    error
+		wantDelete bool
+	}{
+		{name: "own active listing", listing: listingBy("u1", "ACTIVE"), users: player, wantDelete: true},
+		{name: "own closed listing", listing: listingBy("u1", "CLOSED"), users: player, wantDelete: true},
+		{name: "someone else's, by a player", listing: listingBy("u2", "ACTIVE"), users: player, wantErr: domain.ErrNotOwner},
+		{name: "someone else's, by an admin", listing: listingBy("u2", "ACTIVE"), users: admin, wantDelete: true},
+		{name: "role lookup fails", listing: listingBy("u2", "ACTIVE"), users: &fakeUsers{getErr: errBoom}, wantErr: errBoom},
+		{name: "database error", listing: listingBy("u1", "ACTIVE"), users: player, storeErr: errBoom, wantErr: errBoom, wantDelete: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			store := &fakeListings{listing: tt.listing, err: tt.storeErr}
+			err := NewListingService(store, tt.users).Delete(context.Background(), "u1", listingID)
+			if !errors.Is(err, tt.wantErr) {
+				t.Errorf("Delete() error = %v, want %v", err, tt.wantErr)
+			}
+			if deleted := slices.Contains(store.calls, "Delete"); deleted != tt.wantDelete {
+				t.Errorf("store.Delete called = %v, want %v (calls %v)", deleted, tt.wantDelete, store.calls)
+			}
+			if tt.wantDelete && store.gotID != listingID {
+				t.Errorf("deleted id = %q, want %q", store.gotID, listingID)
+			}
+		})
 	}
 
-	store = &fakeListings{listing: listingBy("u2", "ACTIVE")}
-	if err := NewListingService(store).Delete(context.Background(), "u1", listingID); !errors.Is(err, domain.ErrNotOwner) || slices.Contains(store.calls, "Delete") {
-		t.Errorf("Delete() of someone else's: error = %v, calls %v", err, store.calls)
+	// The owner doesn't need a role lookup (users is nil here).
+	store := &fakeListings{listing: listingBy("u1", "ACTIVE")}
+	if err := NewListingService(store, nil).Delete(context.Background(), "u1", listingID); err != nil {
+		t.Errorf("Delete() by the owner without users: error = %v", err)
+	}
+
+	// Unknown and malformed ids are 404 before anything else.
+	store = &fakeListings{getErr: domain.ErrNotFound}
+	if err := NewListingService(store, admin).Delete(context.Background(), "u1", listingID); !errors.Is(err, domain.ErrNotFound) {
+		t.Errorf("Delete() of an unknown listing: error = %v, want ErrNotFound", err)
+	}
+	store = &fakeListings{}
+	if err := NewListingService(store, admin).Delete(context.Background(), "u1", "nie-uuid"); !errors.Is(err, domain.ErrNotFound) || len(store.calls) != 0 {
+		t.Errorf("Delete() with a malformed id: error = %v, calls %v", err, store.calls)
 	}
 }
 
@@ -253,7 +293,7 @@ func TestListingPatch(t *testing.T) {
 		Roles:   domain.Optional[[]string]{Set: true, Value: []string{"mid", "top"}},
 		MaxRank: domain.Optional[*string]{Set: true}, // null: no upper limit
 	}
-	got, err := NewListingService(store).Patch(context.Background(), "u1", listingID, p)
+	got, err := NewListingService(store, nil).Patch(context.Background(), "u1", listingID, p)
 	if err != nil || got != store.listing || store.gotID != listingID || store.gotUserID != "u1" {
 		t.Fatalf("Patch() = %v, %v; id %q user %q", got, err, store.gotID, store.gotUserID)
 	}
@@ -270,7 +310,7 @@ func TestListingPatch(t *testing.T) {
 
 func TestListingPatchEmpty(t *testing.T) {
 	store := &fakeListings{listing: activeListing()}
-	got, err := NewListingService(store).Patch(context.Background(), "u1", listingID, domain.ListingPatch{})
+	got, err := NewListingService(store, nil).Patch(context.Background(), "u1", listingID, domain.ListingPatch{})
 	if err != nil || got != store.listing || slices.Contains(store.calls, "Update") {
 		t.Errorf("Patch({}) = %v, %v, calls %v", got, err, store.calls)
 	}
@@ -315,7 +355,7 @@ func TestListingPatchErrors(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			_, err := NewListingService(tt.store).Patch(context.Background(), "u1", tt.id, tt.p)
+			_, err := NewListingService(tt.store, nil).Patch(context.Background(), "u1", tt.id, tt.p)
 			if !tt.check(err) || slices.Contains(tt.store.calls, "Update") {
 				t.Errorf("Patch() error = %v, calls %v", err, tt.store.calls)
 			}
