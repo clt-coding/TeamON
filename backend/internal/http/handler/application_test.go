@@ -6,6 +6,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -20,6 +21,18 @@ type fakeApplicationService struct {
 	gotUserID string
 	gotID     string
 	gotInput  *domain.ApplicationInput
+	list      []domain.Application
+	gotStatus []string
+}
+
+func (f *fakeApplicationService) ListMine(_ context.Context, userID string, status []string) ([]domain.Application, error) {
+	f.gotUserID, f.gotStatus = userID, status
+	return f.list, f.err
+}
+
+func (f *fakeApplicationService) ListForListing(_ context.Context, userID, listingID string, status []string) ([]domain.Application, error) {
+	f.gotUserID, f.gotID, f.gotStatus = userID, listingID, status
+	return f.list, f.err
 }
 
 func (f *fakeApplicationService) Withdraw(_ context.Context, userID, id string) (*domain.Application, error) {
@@ -129,6 +142,96 @@ func TestApplicationWithdrawErrors(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			rec := serve(t, newApplicationHandler(&fakeApplicationService{err: tt.err}).Withdraw,
 				request{method: "POST", signedIn: tt.signedIn, id: "a1"})
+			body := jsonBody(t, rec)
+			if rec.Code != tt.wantStatus || body["code"] != tt.wantCode {
+				t.Errorf("status %d, body %v; want %d %s", rec.Code, body, tt.wantStatus, tt.wantCode)
+			}
+			if msg, _ := body["error"].(string); msg == "" || strings.Contains(msg, "boom") {
+				t.Errorf("error message = %q", msg)
+			}
+		})
+	}
+}
+
+func TestApplicationListMine(t *testing.T) {
+	at := time.Date(2026, 12, 12, 14, 0, 0, 0, time.UTC)
+	svc := &fakeApplicationService{list: []domain.Application{{
+		ID: "a1", ListingID: testListingID, ApplicantID: "me", Status: "PENDING", CreatedAt: at, Listing: fullListing(),
+	}}}
+	h := newApplicationHandler(svc)
+	rec := serve(t, h.ListMine, request{method: http.MethodGet, target: "/?status=PENDING,accepted&status=REJECTED", signedIn: true})
+	if rec.Code != http.StatusOK || svc.gotUserID != "me" || !reflect.DeepEqual(svc.gotStatus, []string{"PENDING", "accepted", "REJECTED"}) {
+		t.Fatalf("status %d, user %q, status filter %v", rec.Code, svc.gotUserID, svc.gotStatus)
+	}
+	a := jsonBody(t, rec)["applications"].([]any)[0].(map[string]any)
+	listing, _ := a["listing"].(map[string]any)
+	if a["id"] != "a1" || a["status"] != "PENDING" || a["createdAt"] != "2026-12-12T14:00:00Z" || listing["id"] != testListingID {
+		t.Errorf("application = %v", a)
+	}
+	if author, _ := listing["author"].(map[string]any); author == nil || author["discord"] != nil {
+		t.Errorf("listing author = %v; want a public profile without Discord", listing["author"])
+	}
+	if _, ok := a["applicant"]; ok {
+		t.Error("the player's own list has an applicant field")
+	}
+
+	// No applications: an empty list, not null.
+	rec = serve(t, newApplicationHandler(&fakeApplicationService{list: []domain.Application{}}).ListMine,
+		request{method: http.MethodGet, signedIn: true})
+	if got := strings.TrimSpace(rec.Body.String()); got != `{"applications":[]}` {
+		t.Errorf("empty list body = %s", got)
+	}
+}
+
+func TestApplicationListForListing(t *testing.T) {
+	at := time.Date(2026, 12, 12, 14, 0, 0, 0, time.UTC)
+	applicant := fullListing().Author
+	svc := &fakeApplicationService{list: []domain.Application{{
+		ID: "a1", ListingID: testListingID, ApplicantID: applicant.UserID, Note: strPtr("hej"), Status: "PENDING", CreatedAt: at, Applicant: &applicant,
+	}}}
+	rec := serve(t, newApplicationHandler(svc).ListForListing,
+		request{method: http.MethodGet, target: "/?status=PENDING", signedIn: true, id: testListingID})
+	if rec.Code != http.StatusOK || svc.gotUserID != "me" || svc.gotID != testListingID || !reflect.DeepEqual(svc.gotStatus, []string{"PENDING"}) {
+		t.Fatalf("status %d, user %q, id %q, status filter %v", rec.Code, svc.gotUserID, svc.gotID, svc.gotStatus)
+	}
+	a := jsonBody(t, rec)["applications"].([]any)[0].(map[string]any)
+	p, _ := a["applicant"].(map[string]any)
+	if a["id"] != "a1" || a["note"] != "hej" || p == nil || p["userId"] != applicant.UserID {
+		t.Errorf("application = %v", a)
+	}
+	if _, ok := p["discord"]; ok {
+		t.Errorf("applicant = %v; the Discord tag must stay private", p)
+	}
+	if _, ok := a["listing"]; ok {
+		t.Error("the captain's list has a listing field")
+	}
+}
+
+func TestApplicationListErrors(t *testing.T) {
+	tests := []struct {
+		name       string
+		forListing bool // ListForListing, else ListMine
+		signedIn   bool
+		err        error
+		wantStatus int
+		wantCode   string
+	}{
+		{"mine, not signed in", false, false, nil, 401, "unauthorized"},
+		{"mine, invalid status", false, true, &domain.FieldError{Field: "status", Message: "bad"}, 400, "invalid_field"},
+		{"mine, database", false, true, errors.New("boom"), 500, "internal_error"},
+		{"listing, not signed in", true, false, nil, 401, "unauthorized"},
+		{"listing, unknown", true, true, domain.ErrNotFound, 404, "not_found"},
+		{"listing, someone else's", true, true, domain.ErrNotAuthor, 403, "not_owner"},
+		{"listing, invalid status", true, true, &domain.FieldError{Field: "status", Message: "bad"}, 400, "invalid_field"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			h := newApplicationHandler(&fakeApplicationService{err: tt.err})
+			handle := h.ListMine
+			if tt.forListing {
+				handle = h.ListForListing
+			}
+			rec := serve(t, handle, request{method: "GET", signedIn: tt.signedIn, id: testListingID})
 			body := jsonBody(t, rec)
 			if rec.Code != tt.wantStatus || body["code"] != tt.wantCode {
 				t.Errorf("status %d, body %v; want %d %s", rec.Code, body, tt.wantStatus, tt.wantCode)

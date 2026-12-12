@@ -13,6 +13,8 @@ type ApplicationStore interface {
 	HasDiscord(ctx context.Context, userID string) (bool, error)
 	GetByID(ctx context.Context, id string) (*domain.Application, error)
 	Withdraw(ctx context.Context, id, applicantID string) (*domain.Application, error)
+	ListByApplicant(ctx context.Context, applicantID string, statuses []string) ([]domain.Application, error)
+	ListByListing(ctx context.Context, listingID string, statuses []string) ([]domain.Application, error)
 }
 
 // ListingReader reads one listing (implemented by
@@ -89,4 +91,40 @@ func (s *ApplicationService) Withdraw(ctx context.Context, userID, id string) (*
 		return nil, domain.ErrAlreadyAnswered
 	}
 	return s.applications.Withdraw(ctx, id, userID)
+}
+
+// ListMine lists the player's own applications, each with its listing,
+// newest first. Without a status filter every status is listed, so the
+// player can see how each one ended. An invalid status is a
+// *domain.FieldError.
+func (s *ApplicationService) ListMine(ctx context.Context, userID string, status []string) ([]domain.Application, error) {
+	statuses, err := domain.ParseApplicationStatuses(status, domain.AllApplicationStatuses())
+	if err != nil {
+		return nil, err
+	}
+	return s.applications.ListByApplicant(ctx, userID, statuses)
+}
+
+// ListForListing lists the applications to the player's own listing, each
+// with the applicant's public profile (no Discord), newest first. Without
+// a status filter withdrawn ones are left out. Errors: domain.ErrNotFound for
+// an unknown or malformed listing id, domain.ErrNotAuthor for someone else's
+// listing and a *domain.FieldError for an invalid status.
+func (s *ApplicationService) ListForListing(ctx context.Context, userID, listingID string, status []string) ([]domain.Application, error) {
+	statuses, err := domain.ParseApplicationStatuses(status,
+		[]string{domain.ApplicationPending, domain.ApplicationAccepted, domain.ApplicationRejected})
+	if err != nil {
+		return nil, err
+	}
+	if !domain.IsUUID(listingID) {
+		return nil, domain.ErrNotFound
+	}
+	l, err := s.listings.GetByID(ctx, listingID)
+	if err != nil {
+		return nil, err
+	}
+	if l.Author.UserID != userID {
+		return nil, domain.ErrNotAuthor
+	}
+	return s.applications.ListByListing(ctx, listingID, statuses)
 }

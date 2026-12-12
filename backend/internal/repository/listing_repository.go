@@ -30,15 +30,19 @@ const listingColumns = `
 const listingJoins = `
 	join player_profiles p on p.user_id = l.captain_id` + profileJoins
 
-func scanListing(row scanner) (domain.Listing, error) {
-	var l domain.Listing
-	dest := append([]any{
+// listingDest returns where to scan listingColumns.
+func listingDest(l *domain.Listing) []any {
+	return append([]any{
 		&l.ID, &l.Type, &l.Title, &l.Description, &l.Roles, &l.Slots,
 		&l.GameModes, &l.MinRank, &l.MaxRank, &l.Languages,
 		&l.Commitment, &l.VoiceRequired, &l.Status, &l.ClosedAt, &l.CreatedAt,
 		&l.UpdatedAt,
 	}, profileDest(&l.Author)...)
-	err := row.Scan(dest...)
+}
+
+func scanListing(row scanner) (domain.Listing, error) {
+	var l domain.Listing
+	err := row.Scan(listingDest(&l)...)
 	return l, err
 }
 

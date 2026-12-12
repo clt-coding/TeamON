@@ -20,6 +20,9 @@ type fakeApplications struct {
 	stored      *domain.Application // returned by GetByID
 	getErr      error
 	withdrawErr error
+	list        []domain.Application
+	listErr     error
+	gotStatuses []string
 
 	calls      []string
 	gotID      string
@@ -58,6 +61,18 @@ func (f *fakeApplications) Withdraw(_ context.Context, id, applicantID string) (
 		return nil, f.withdrawErr
 	}
 	return f.application, nil
+}
+
+func (f *fakeApplications) ListByApplicant(_ context.Context, applicantID string, statuses []string) ([]domain.Application, error) {
+	f.calls = append(f.calls, "ListByApplicant")
+	f.gotUser, f.gotStatuses = applicantID, statuses
+	return f.list, f.listErr
+}
+
+func (f *fakeApplications) ListByListing(_ context.Context, listingID string, statuses []string) ([]domain.Application, error) {
+	f.calls = append(f.calls, "ListByListing")
+	f.gotListing, f.gotStatuses = listingID, statuses
+	return f.list, f.listErr
 }
 
 func TestApplicationApply(t *testing.T) {
@@ -172,5 +187,82 @@ func TestApplicationWithdrawErrors(t *testing.T) {
 				t.Errorf("store calls = %v, want %v", tt.apps.calls, tt.wantCalls)
 			}
 		})
+	}
+}
+
+func TestApplicationListMine(t *testing.T) {
+	apps := &fakeApplications{list: []domain.Application{{ID: "a1"}}}
+	svc := NewApplicationService(apps, nil)
+	got, err := svc.ListMine(context.Background(), "player", nil)
+	if err != nil || len(got) != 1 || apps.gotUser != "player" ||
+		!reflect.DeepEqual(apps.gotStatuses, []string{"PENDING", "ACCEPTED", "REJECTED", "WITHDRAWN"}) {
+		t.Errorf("ListMine() = %v, %v; user %q, statuses %v; want every status", got, err, apps.gotUser, apps.gotStatuses)
+	}
+	if _, err := svc.ListMine(context.Background(), "player", []string{"pending"}); err != nil ||
+		!reflect.DeepEqual(apps.gotStatuses, []string{"PENDING"}) {
+		t.Errorf("ListMine(pending): statuses %v, %v", apps.gotStatuses, err)
+	}
+
+	apps = &fakeApplications{}
+	_, err = NewApplicationService(apps, nil).ListMine(context.Background(), "player", []string{"nope"})
+	var fe *domain.FieldError
+	if !errors.As(err, &fe) || fe.Field != "status" || len(apps.calls) != 0 {
+		t.Errorf("invalid status: error = %v, calls %v", err, apps.calls)
+	}
+}
+
+func TestApplicationListForListing(t *testing.T) {
+	apps := &fakeApplications{list: []domain.Application{{ID: "a1"}}}
+	listings := &fakeListings{listing: listingBy("captain", domain.ListingClosed)}
+	svc := NewApplicationService(apps, listings)
+	got, err := svc.ListForListing(context.Background(), "captain", listingID, nil)
+	if err != nil || len(got) != 1 || apps.gotListing != listingID ||
+		!reflect.DeepEqual(apps.gotStatuses, []string{"PENDING", "ACCEPTED", "REJECTED"}) {
+		t.Errorf("ListForListing() = %v, %v; listing %q, statuses %v; want all but WITHDRAWN",
+			got, err, apps.gotListing, apps.gotStatuses)
+	}
+	if _, err := svc.ListForListing(context.Background(), "captain", listingID, []string{"PENDING"}); err != nil ||
+		!reflect.DeepEqual(apps.gotStatuses, []string{"PENDING"}) {
+		t.Errorf("ListForListing(PENDING): statuses %v, %v", apps.gotStatuses, err)
+	}
+}
+
+func TestApplicationListForListingErrors(t *testing.T) {
+	tests := []struct {
+		name   string
+		id     string
+		status []string
+		getErr error
+		author string
+		want   error
+	}{
+		{name: "malformed id", id: "nope", want: domain.ErrNotFound},
+		{name: "unknown listing", getErr: domain.ErrNotFound, want: domain.ErrNotFound},
+		{name: "someone else's listing", author: "other", want: domain.ErrNotAuthor},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if tt.id == "" {
+				tt.id = listingID
+			}
+			if tt.author == "" {
+				tt.author = "captain"
+			}
+			apps := &fakeApplications{}
+			listings := &fakeListings{listing: listingBy(tt.author, domain.ListingActive), getErr: tt.getErr}
+			_, err := NewApplicationService(apps, listings).ListForListing(context.Background(), "captain", tt.id, tt.status)
+			if !errors.Is(err, tt.want) {
+				t.Errorf("error = %v, want %v", err, tt.want)
+			}
+			if len(apps.calls) != 0 {
+				t.Errorf("store calls = %v, want none", apps.calls)
+			}
+		})
+	}
+
+	_, err := NewApplicationService(&fakeApplications{}, &fakeListings{}).ListForListing(context.Background(), "captain", listingID, []string{"x"})
+	var fe *domain.FieldError
+	if !errors.As(err, &fe) || fe.Field != "status" {
+		t.Errorf("invalid status: error = %v, want a FieldError", err)
 	}
 }

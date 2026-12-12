@@ -17,14 +17,20 @@ func NewApplicationRepository(db DBTX) *ApplicationRepository {
 	return &ApplicationRepository{db: db}
 }
 
-// The columns of an application, read by scanApplication.
+// The columns of an application ("applications ap"; "a" is the avatar of
+// the profile columns).
 const applicationColumns = `
-	id::text, listing_id::text, applicant_id::text, initial_note, status::text, responded_at, created_at`
+	ap.id::text, ap.listing_id::text, ap.applicant_id::text, ap.initial_note, ap.status::text,
+	ap.responded_at, ap.created_at`
+
+// applicationDest returns where to scan applicationColumns.
+func applicationDest(a *domain.Application) []any {
+	return []any{&a.ID, &a.ListingID, &a.ApplicantID, &a.Note, &a.Status, &a.RespondedAt, &a.CreatedAt}
+}
 
 func scanApplication(row pgx.Row) (*domain.Application, error) {
 	var a domain.Application
-	err := row.Scan(&a.ID, &a.ListingID, &a.ApplicantID, &a.Note, &a.Status, &a.RespondedAt, &a.CreatedAt)
-	if err != nil {
+	if err := row.Scan(applicationDest(&a)...); err != nil {
 		return nil, err
 	}
 	return &a, nil
@@ -40,7 +46,7 @@ func (r *ApplicationRepository) Create(ctx context.Context, listingID, applicant
 	// "select … where status = 'ACTIVE'" inserts nothing for a closed listing,
 	// even if it was closed a moment after the service checked it.
 	a, err := scanApplication(r.db.QueryRow(ctx, `
-		insert into applications (listing_id, applicant_id, initial_note)
+		insert into applications as ap (listing_id, applicant_id, initial_note)
 		select l.id, $2, $3
 		from listings l
 		where l.id = $1 and l.status = 'ACTIVE'
@@ -63,8 +69,8 @@ func (r *ApplicationRepository) Create(ctx context.Context, listingID, applicant
 func (r *ApplicationRepository) GetByID(ctx context.Context, id string) (*domain.Application, error) {
 	a, err := scanApplication(r.db.QueryRow(ctx, `
 		select `+applicationColumns+`
-		from applications
-		where id = $1`, id))
+		from applications ap
+		where ap.id = $1`, id))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, domain.ErrNotFound
 	}
@@ -77,13 +83,51 @@ func (r *ApplicationRepository) GetByID(ctx context.Context, id string) (*domain
 // overwritten.
 func (r *ApplicationRepository) Withdraw(ctx context.Context, id, applicantID string) (*domain.Application, error) {
 	a, err := scanApplication(r.db.QueryRow(ctx, `
-		update applications set status = 'WITHDRAWN', responded_at = now()
-		where id = $1 and applicant_id = $2 and status = 'PENDING'
+		update applications as ap set status = 'WITHDRAWN', responded_at = now()
+		where ap.id = $1 and ap.applicant_id = $2 and ap.status = 'PENDING'
 		returning `+applicationColumns, id, applicantID))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, domain.ErrAlreadyAnswered
 	}
 	return a, err
+}
+
+// ListByApplicant returns the player's applications in the given statuses,
+// newest first, each with its listing (the author's public profile, never
+// the Discord tag).
+func (r *ApplicationRepository) ListByApplicant(ctx context.Context, applicantID string, statuses []string) ([]domain.Application, error) {
+	rows, _ := r.db.Query(ctx, `
+		select `+applicationColumns+`, `+listingColumns+`
+		from applications ap
+		join listings l on l.id = ap.listing_id`+listingJoins+`
+		where ap.applicant_id = $1 and ap.status = any($2::application_status[])
+		order by ap.created_at desc, ap.id desc`, applicantID, statuses)
+	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (domain.Application, error) {
+		var a domain.Application
+		var l domain.Listing
+		err := row.Scan(append(applicationDest(&a), listingDest(&l)...)...)
+		a.Listing = &l
+		return a, err
+	})
+}
+
+// ListByListing returns the applications to a listing in the given statuses,
+// newest first, each with the applicant's public profile (never the Discord
+// tag). It doesn't check who asks: the service does.
+func (r *ApplicationRepository) ListByListing(ctx context.Context, listingID string, statuses []string) ([]domain.Application, error) {
+	rows, _ := r.db.Query(ctx, `
+		select `+applicationColumns+`, `+publicProfileColumns+`
+		from applications ap
+		join player_profiles p on p.user_id = ap.applicant_id`+profileJoins+`
+		where ap.listing_id = $1 and ap.status = any($2::application_status[])
+		order by ap.created_at desc, ap.id desc`, listingID, statuses)
+	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (domain.Application, error) {
+		var a domain.Application
+		var p domain.Profile
+		err := row.Scan(append(applicationDest(&a), profileDest(&p)...)...)
+		a.Applicant = &p
+		return a, err
+	})
 }
 
 // HasDiscord reports whether the player saved a Discord username in their

@@ -49,6 +49,7 @@ var (
 	ErrAlreadyApplied  = errors.New("you have already applied to this listing")
 	ErrNotApplicant    = errors.New("this is not your application")
 	ErrAlreadyAnswered = errors.New("the application has already been answered")
+	ErrNotAuthor       = errors.New("only the author can see these applications")
 
 	ErrUnsupportedImage = errors.New("upload a JPEG, PNG, WebP or GIF image")
 	ErrImageTooLarge    = errors.New("the image is too large: at most 10 MB and 25 megapixels")

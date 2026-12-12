@@ -7,6 +7,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/clt-coding/TeamON/backend/internal/domain"
@@ -18,6 +19,8 @@ import (
 type ApplicationService interface {
 	Apply(ctx context.Context, userID, listingID string, in domain.ApplicationInput) (*domain.Application, error)
 	Withdraw(ctx context.Context, userID, id string) (*domain.Application, error)
+	ListMine(ctx context.Context, userID string, status []string) ([]domain.Application, error)
+	ListForListing(ctx context.Context, userID, listingID string, status []string) ([]domain.Application, error)
 }
 
 type Application struct {
@@ -65,6 +68,68 @@ func (h *Application) Withdraw(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	httpx.WriteJSON(w, http.StatusOK, map[string]any{"application": toApplicationJSON(a)})
+}
+
+// ListMine handles GET /api/v1/me/applications: the player's own
+// applications with their listings, every status unless ?status= says
+// otherwise.
+func (h *Application) ListMine(w http.ResponseWriter, r *http.Request) {
+	userID, ok := signedInUser(w, r)
+	if !ok {
+		return
+	}
+	list, err := h.svc.ListMine(r.Context(), userID, queryList(r, "status"))
+	if err != nil {
+		writeServiceError(w, r, h.log, err, "application not found")
+		return
+	}
+	out := make([]myApplicationJSON, len(list))
+	for i := range list {
+		out[i] = myApplicationJSON{applicationJSON: toApplicationJSON(&list[i]), Listing: toListingJSON(list[i].Listing)}
+	}
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{"applications": out})
+}
+
+// ListForListing handles GET /api/v1/listings/{id}/applications: the
+// applications to the author's listing with the applicants' public profiles
+// (never Discord). Without ?status= withdrawn ones are left out.
+func (h *Application) ListForListing(w http.ResponseWriter, r *http.Request) {
+	userID, ok := signedInUser(w, r)
+	if !ok {
+		return
+	}
+	list, err := h.svc.ListForListing(r.Context(), userID, r.PathValue("id"), queryList(r, "status"))
+	if err != nil {
+		writeServiceError(w, r, h.log, err, "listing not found")
+		return
+	}
+	out := make([]receivedApplicationJSON, len(list))
+	for i := range list {
+		out[i] = receivedApplicationJSON{applicationJSON: toApplicationJSON(&list[i]), Applicant: toPublicProfileJSON(list[i].Applicant)}
+	}
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{"applications": out})
+}
+
+// queryList reads a list parameter given as "a,b" or repeated.
+func queryList(r *http.Request, key string) []string {
+	var out []string
+	for _, v := range r.URL.Query()[key] {
+		out = append(out, strings.Split(v, ",")...)
+	}
+	return out
+}
+
+// An application in the player's own list, with its listing. Embedding puts
+// the application's fields next to "listing" in the JSON.
+type myApplicationJSON struct {
+	applicationJSON
+	Listing listingJSON `json:"listing"`
+}
+
+// An application in the captain's list, with the applicant.
+type receivedApplicationJSON struct {
+	applicationJSON
+	Applicant publicProfileJSON `json:"applicant"`
 }
 
 type applicationJSON struct {

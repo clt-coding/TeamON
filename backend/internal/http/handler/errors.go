@@ -25,6 +25,7 @@ var serviceErrors = []struct {
 	{domain.ErrAlreadyApplied, http.StatusConflict, "already_applied"},
 	{domain.ErrNotApplicant, http.StatusForbidden, "not_applicant"},
 	{domain.ErrAlreadyAnswered, http.StatusConflict, "already_answered"},
+	{domain.ErrNotAuthor, http.StatusForbidden, "not_owner"},
 	{domain.ErrImageTooLarge, http.StatusRequestEntityTooLarge, "image_too_large"},
 	{domain.ErrUnsupportedImage, http.StatusUnsupportedMediaType, "unsupported_image"},
 }
