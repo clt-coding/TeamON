@@ -23,6 +23,18 @@ type fakeApplicationService struct {
 	gotInput  *domain.ApplicationInput
 	list      []domain.Application
 	gotStatus []string
+	contact   *domain.Contact
+	gotDecide string
+}
+
+func (f *fakeApplicationService) Decide(_ context.Context, userID, id, status string) (*domain.Application, error) {
+	f.gotUserID, f.gotID, f.gotDecide = userID, id, status
+	return f.application, f.err
+}
+
+func (f *fakeApplicationService) Contact(_ context.Context, userID, id string) (*domain.Contact, error) {
+	f.gotUserID, f.gotID = userID, id
+	return f.contact, f.err
 }
 
 func (f *fakeApplicationService) ListMine(_ context.Context, userID string, status []string) ([]domain.Application, error) {
@@ -232,6 +244,73 @@ func TestApplicationListErrors(t *testing.T) {
 				handle = h.ListForListing
 			}
 			rec := serve(t, handle, request{method: "GET", signedIn: tt.signedIn, id: testListingID})
+			body := jsonBody(t, rec)
+			if rec.Code != tt.wantStatus || body["code"] != tt.wantCode {
+				t.Errorf("status %d, body %v; want %d %s", rec.Code, body, tt.wantStatus, tt.wantCode)
+			}
+			if msg, _ := body["error"].(string); msg == "" || strings.Contains(msg, "boom") {
+				t.Errorf("error message = %q", msg)
+			}
+		})
+	}
+}
+
+func TestApplicationDecide(t *testing.T) {
+	at := time.Date(2026, 12, 12, 14, 0, 0, 0, time.UTC)
+	later := at.Add(time.Hour)
+	svc := &fakeApplicationService{application: &domain.Application{
+		ID: "a1", ListingID: testListingID, ApplicantID: "p1", Status: "ACCEPTED", RespondedAt: &later, CreatedAt: at,
+	}}
+	rec := serve(t, newApplicationHandler(svc).Decide, request{method: http.MethodPatch, body: `{"status": "ACCEPTED"}`, signedIn: true, id: "a1"})
+	if rec.Code != http.StatusOK || svc.gotUserID != "me" || svc.gotID != "a1" || svc.gotDecide != "ACCEPTED" {
+		t.Fatalf("status %d, user %q, id %q, decision %q", rec.Code, svc.gotUserID, svc.gotID, svc.gotDecide)
+	}
+	a := jsonBody(t, rec)["application"].(map[string]any)
+	if a["status"] != "ACCEPTED" || a["respondedAt"] != "2026-12-12T15:00:00Z" {
+		t.Errorf("application = %v", a)
+	}
+}
+
+func TestApplicationContact(t *testing.T) {
+	svc := &fakeApplicationService{contact: &domain.Contact{UserID: "p1", Username: strPtr("nyxie"), Discord: strPtr("nyx_tag")}}
+	rec := serve(t, newApplicationHandler(svc).Contact, request{method: http.MethodGet, signedIn: true, id: "a1"})
+	want := `{"contact":{"userId":"p1","username":"nyxie","discord":"nyx_tag"}}`
+	if got := strings.TrimSpace(rec.Body.String()); rec.Code != http.StatusOK || got != want || svc.gotID != "a1" || svc.gotUserID != "me" {
+		t.Errorf("status %d, body %s; want %s", rec.Code, got, want)
+	}
+}
+
+func TestApplicationDecideContactErrors(t *testing.T) {
+	tests := []struct {
+		name       string
+		contact    bool // Contact, else Decide
+		r          request
+		err        error
+		wantStatus int
+		wantCode   string
+	}{
+		{"decide, not signed in", false, request{method: "PATCH", body: "{}"}, nil, 401, "unauthorized"},
+		{"decide, not JSON", false, request{method: "PATCH", body: "{", signedIn: true}, nil, 400, "invalid_json"},
+		{"decide, invalid status", false, request{method: "PATCH", body: "{}", signedIn: true}, &domain.FieldError{Field: "status", Message: "bad"}, 400, "invalid_field"},
+		{"decide, unknown", false, request{method: "PATCH", body: "{}", signedIn: true}, domain.ErrNotFound, 404, "not_found"},
+		{"decide, not the captain", false, request{method: "PATCH", body: "{}", signedIn: true}, domain.ErrNotAuthor, 403, "not_owner"},
+		{"decide, withdrawn", false, request{method: "PATCH", body: "{}", signedIn: true}, domain.ErrWithdrawn, 409, "application_withdrawn"},
+		{"decide, answered", false, request{method: "PATCH", body: "{}", signedIn: true}, domain.ErrAlreadyAnswered, 409, "already_answered"},
+		{"contact, not signed in", true, request{method: "GET"}, nil, 401, "unauthorized"},
+		{"contact, unknown", true, request{method: "GET", signedIn: true}, domain.ErrNotFound, 404, "not_found"},
+		{"contact, someone else", true, request{method: "GET", signedIn: true}, domain.ErrNotParticipant, 403, "not_participant"},
+		{"contact, not accepted", true, request{method: "GET", signedIn: true}, domain.ErrNotAccepted, 403, "not_accepted"},
+		{"contact, database", true, request{method: "GET", signedIn: true}, errors.New("boom"), 500, "internal_error"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			h := newApplicationHandler(&fakeApplicationService{err: tt.err})
+			handle := h.Decide
+			if tt.contact {
+				handle = h.Contact
+			}
+			tt.r.id = "a1"
+			rec := serve(t, handle, tt.r)
 			body := jsonBody(t, rec)
 			if rec.Code != tt.wantStatus || body["code"] != tt.wantCode {
 				t.Errorf("status %d, body %v; want %d %s", rec.Code, body, tt.wantStatus, tt.wantCode)

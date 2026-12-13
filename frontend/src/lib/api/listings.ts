@@ -44,6 +44,7 @@ export async function getListing(id: string, signal?: AbortSignal): Promise<List
  * filled in). Throws ApiError:
  * - "invalid_field" (400) naming the invalid field;
  * - "profile_required" (409): save a profile first (updateMyProfile);
+ * - "discord_required" (409): add a Discord username to the profile first;
  * - "too_many_listings" (409): already LISTING_LIMITS.activeListings active ones.
  */
 export async function createListing(input: ListingInput, signal?: AbortSignal): Promise<Listing> {

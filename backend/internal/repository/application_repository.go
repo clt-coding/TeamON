@@ -92,6 +92,42 @@ func (r *ApplicationRepository) Withdraw(ctx context.Context, id, applicantID st
 	return a, err
 }
 
+// Decide saves the captain's answer (ACCEPTED or REJECTED) to a PENDING
+// application of their listing and records when it was given.
+// domain.ErrAlreadyAnswered when there is no such pending application of
+// theirs (it was answered or withdrawn a moment ago): an existing status is
+// never overwritten.
+func (r *ApplicationRepository) Decide(ctx context.Context, id, captainID, status string) (*domain.Application, error) {
+	a, err := scanApplication(r.db.QueryRow(ctx, `
+		update applications as ap set status = $3::application_status, responded_at = now()
+		where ap.id = $1 and ap.status = 'PENDING'
+		  and exists (select 1 from listings l where l.id = ap.listing_id and l.captain_id = $2)
+		returning `+applicationColumns, id, captainID, status))
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, domain.ErrAlreadyAnswered
+	}
+	return a, err
+}
+
+// Contact returns a player's username and the Discord username saved in
+// their profile (nil without one). Only for the other side of an ACCEPTED
+// application: the service checks it. domain.ErrNotFound for an unknown user.
+func (r *ApplicationRepository) Contact(ctx context.Context, userID string) (*domain.Contact, error) {
+	var c domain.Contact
+	err := r.db.QueryRow(ctx, `
+		select u.id::text, u.username, p.discord_tag
+		from users u
+		left join player_profiles p on p.user_id = u.id
+		where u.id = $1`, userID).Scan(&c.UserID, &c.Username, &c.Discord)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, domain.ErrNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &c, nil
+}
+
 // ListByApplicant returns the player's applications in the given statuses,
 // newest first, each with its listing (the author's public profile, never
 // the Discord tag).

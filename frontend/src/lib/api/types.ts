@@ -58,6 +58,9 @@ export type ApiErrorCode =
   | "already_applied"
   | "not_applicant"
   | "already_answered"
+  | "application_withdrawn"
+  | "not_participant"
+  | "not_accepted"
   | "image_too_large"
   | "unsupported_image"
   | "internal_error"
@@ -243,6 +246,17 @@ export interface MyApplication extends Application {
 /** An application to the captain's listing, with the applicant (never their Discord). */
 export interface ReceivedApplication extends Application {
   applicant: PublicPlayerProfile;
+}
+
+/** The captain's answer to a pending application. */
+export type ApplicationDecision = Extract<ApplicationStatus, "ACCEPTED" | "REJECTED">;
+
+/** The other side of an accepted application (GET /api/v1/applications/{id}/contact). */
+export interface ApplicationContact {
+  userId: string;
+  username: string | null;
+  /** Their Discord username; null if they haven't saved one. */
+  discord: string | null;
 }
 
 /** Filter of the application lists; empty: every status for the player, all but WITHDRAWN for the captain. */

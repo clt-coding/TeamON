@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -23,6 +24,10 @@ type fakeApplications struct {
 	list        []domain.Application
 	listErr     error
 	gotStatuses []string
+	decideErr   error
+	contactErr  error
+	gotDecision string
+	afterDecide *domain.Application // returned by GetByID after Decide
 
 	calls      []string
 	gotID      string
@@ -51,6 +56,9 @@ func (f *fakeApplications) GetByID(_ context.Context, id string) (*domain.Applic
 	if f.getErr != nil {
 		return nil, f.getErr
 	}
+	if f.afterDecide != nil && slices.Contains(f.calls, "Decide") {
+		return f.afterDecide, nil
+	}
 	return f.stored, nil
 }
 
@@ -73,6 +81,21 @@ func (f *fakeApplications) ListByListing(_ context.Context, listingID string, st
 	f.calls = append(f.calls, "ListByListing")
 	f.gotListing, f.gotStatuses = listingID, statuses
 	return f.list, f.listErr
+}
+
+func (f *fakeApplications) Decide(_ context.Context, id, captainID, status string) (*domain.Application, error) {
+	f.calls = append(f.calls, "Decide")
+	f.gotID, f.gotUser, f.gotDecision = id, captainID, status
+	if f.decideErr != nil {
+		return nil, f.decideErr
+	}
+	return f.application, nil
+}
+
+func (f *fakeApplications) Contact(_ context.Context, userID string) (*domain.Contact, error) {
+	f.calls = append(f.calls, "Contact")
+	f.gotUser = userID
+	return &domain.Contact{UserID: userID}, f.contactErr
 }
 
 func TestApplicationApply(t *testing.T) {
@@ -264,5 +287,135 @@ func TestApplicationListForListingErrors(t *testing.T) {
 	var fe *domain.FieldError
 	if !errors.As(err, &fe) || fe.Field != "status" {
 		t.Errorf("invalid status: error = %v, want a FieldError", err)
+	}
+}
+
+// storedApplication is an application to listingID (by "captain") from "player".
+func storedApplication(status string) *domain.Application {
+	return &domain.Application{ID: applicationID, ListingID: listingID, ApplicantID: "player", Status: status}
+}
+
+func TestApplicationDecide(t *testing.T) {
+	decided := storedApplication("ACCEPTED")
+	apps := &fakeApplications{stored: storedApplication("PENDING"), application: decided}
+	listings := &fakeListings{listing: listingBy("captain", domain.ListingActive)}
+	got, err := NewApplicationService(apps, listings).Decide(context.Background(), "captain", applicationID, "accepted")
+	if err != nil || got != decided || apps.gotID != applicationID || apps.gotUser != "captain" || apps.gotDecision != "ACCEPTED" {
+		t.Fatalf("Decide() = %v, %v; id %q captain %q decision %q", got, err, apps.gotID, apps.gotUser, apps.gotDecision)
+	}
+	if listings.gotID != listingID {
+		t.Errorf("read listing %q, want %q", listings.gotID, listingID)
+	}
+}
+
+func TestApplicationDecideErrors(t *testing.T) {
+	tests := []struct {
+		name      string
+		id        string
+		status    string
+		stored    string // status of the stored application
+		author    string
+		getErr    error
+		decideErr error
+		after     string // status read again after Decide fails
+		want      error
+	}{
+		{name: "invalid decision", status: "PENDING", want: nil},
+		{name: "malformed id", id: "nope", want: domain.ErrNotFound},
+		{name: "unknown", getErr: domain.ErrNotFound, want: domain.ErrNotFound},
+		{name: "someone else's listing", author: "other", want: domain.ErrNotAuthor},
+		{name: "withdrawn", stored: "WITHDRAWN", want: domain.ErrWithdrawn},
+		{name: "accepted", stored: "ACCEPTED", want: domain.ErrAlreadyAnswered},
+		{name: "rejected", stored: "REJECTED", want: domain.ErrAlreadyAnswered},
+		{name: "withdrawn meanwhile", decideErr: domain.ErrAlreadyAnswered, after: "WITHDRAWN", want: domain.ErrWithdrawn},
+		{name: "answered meanwhile", decideErr: domain.ErrAlreadyAnswered, after: "REJECTED", want: domain.ErrAlreadyAnswered},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if tt.id == "" {
+				tt.id = applicationID
+			}
+			if tt.status == "" {
+				tt.status = "REJECTED"
+			}
+			if tt.stored == "" {
+				tt.stored = "PENDING"
+			}
+			if tt.author == "" {
+				tt.author = "captain"
+			}
+			apps := &fakeApplications{stored: storedApplication(tt.stored), getErr: tt.getErr, decideErr: tt.decideErr}
+			if tt.after != "" {
+				// GetByID answers PENDING first, then the status after the race.
+				apps.stored = storedApplication("PENDING")
+				apps.afterDecide = storedApplication(tt.after)
+			}
+			listings := &fakeListings{listing: listingBy(tt.author, domain.ListingActive)}
+			_, err := NewApplicationService(apps, listings).Decide(context.Background(), "captain", tt.id, tt.status)
+			if tt.want == nil {
+				var fe *domain.FieldError
+				if !errors.As(err, &fe) || fe.Field != "status" || len(apps.calls) != 0 {
+					t.Errorf("error = %v, calls %v; want a FieldError and no reads", err, apps.calls)
+				}
+				return
+			}
+			if !errors.Is(err, tt.want) {
+				t.Errorf("error = %v, want %v", err, tt.want)
+			}
+			if tt.decideErr == nil && slices.Contains(apps.calls, "Decide") {
+				t.Errorf("calls %v: nothing should be saved", apps.calls)
+			}
+		})
+	}
+}
+
+func TestApplicationContact(t *testing.T) {
+	listings := &fakeListings{listing: listingBy("captain", domain.ListingClosed)}
+	for user, want := range map[string]string{"captain": "player", "player": "captain"} {
+		apps := &fakeApplications{stored: storedApplication("ACCEPTED")}
+		c, err := NewApplicationService(apps, listings).Contact(context.Background(), user, applicationID)
+		if err != nil || c.UserID != want {
+			t.Errorf("Contact() for %s = %+v, %v; want the contact of %s", user, c, err, want)
+		}
+	}
+}
+
+func TestApplicationContactErrors(t *testing.T) {
+	tests := []struct {
+		name   string
+		user   string
+		id     string
+		stored string
+		getErr error
+		want   error
+	}{
+		{name: "malformed id", id: "nope", want: domain.ErrNotFound},
+		{name: "unknown", getErr: domain.ErrNotFound, want: domain.ErrNotFound},
+		{name: "someone else", user: "other", want: domain.ErrNotParticipant},
+		{name: "pending, captain", stored: "PENDING", want: domain.ErrNotAccepted},
+		{name: "rejected, player", user: "player", stored: "REJECTED", want: domain.ErrNotAccepted},
+		{name: "withdrawn, player", user: "player", stored: "WITHDRAWN", want: domain.ErrNotAccepted},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if tt.id == "" {
+				tt.id = applicationID
+			}
+			if tt.user == "" {
+				tt.user = "captain"
+			}
+			if tt.stored == "" {
+				tt.stored = "ACCEPTED"
+			}
+			apps := &fakeApplications{stored: storedApplication(tt.stored), getErr: tt.getErr}
+			listings := &fakeListings{listing: listingBy("captain", domain.ListingActive)}
+			_, err := NewApplicationService(apps, listings).Contact(context.Background(), tt.user, tt.id)
+			if !errors.Is(err, tt.want) {
+				t.Errorf("error = %v, want %v", err, tt.want)
+			}
+			if slices.Contains(apps.calls, "Contact") {
+				t.Errorf("calls %v: no contact should be read", apps.calls)
+			}
+		})
 	}
 }

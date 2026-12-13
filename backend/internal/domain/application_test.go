@@ -45,3 +45,18 @@ func TestParseApplicationStatuses(t *testing.T) {
 		t.Errorf("AllApplicationStatuses() = %v", all)
 	}
 }
+
+func TestParseDecision(t *testing.T) {
+	for in, want := range map[string]string{"ACCEPTED": "ACCEPTED", " rejected ": "REJECTED"} {
+		if got, err := ParseDecision(in); err != nil || got != want {
+			t.Errorf("ParseDecision(%q) = %q, %v; want %q", in, got, err, want)
+		}
+	}
+	for _, in := range []string{"", "PENDING", "WITHDRAWN", "yes"} {
+		_, err := ParseDecision(in)
+		var fe *FieldError
+		if !errors.As(err, &fe) || fe.Field != "status" {
+			t.Errorf("ParseDecision(%q) error = %v, want a FieldError for status", in, err)
+		}
+	}
+}

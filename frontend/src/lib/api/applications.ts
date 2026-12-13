@@ -4,7 +4,14 @@
  */
 import { apiCall } from "./client";
 import { withFullAvatarUrl } from "./profile";
-import type { Application, ApplicationFilters, MyApplication, ReceivedApplication } from "./types";
+import type {
+  Application,
+  ApplicationContact,
+  ApplicationDecision,
+  ApplicationFilters,
+  MyApplication,
+  ReceivedApplication,
+} from "./types";
 
 /** The API's limits (backend/internal/domain/application.go), for form validation. */
 export const APPLICATION_LIMITS = {
@@ -74,6 +81,40 @@ export async function listListingApplications(
     { signal },
   );
   return res.applications.map((a) => ({ ...a, applicant: withFullAvatarUrl(a.applicant) }));
+}
+
+/**
+ * The captain accepts or rejects a pending application to their listing and
+ * gets it back with the decision time in respondedAt. Throws ApiError:
+ * - "not_owner" (403): not the listing's author;
+ * - "not_found" (404): unknown application;
+ * - "application_withdrawn" (409): the player withdrew it;
+ * - "already_answered" (409): it was already accepted or rejected (that answer stays).
+ */
+export async function decideApplication(
+  id: string,
+  status: ApplicationDecision,
+  signal?: AbortSignal,
+): Promise<Application> {
+  const res = await apiCall<{ application: Application }>(`/api/v1/applications/${encodeURIComponent(id)}/decision`, {
+    method: "PATCH",
+    body: { status },
+    signal,
+  });
+  return res.application;
+}
+
+/**
+ * The other side's Discord username once an application is ACCEPTED: the
+ * applicant's for the captain, the captain's for the applicant. `discord` is
+ * null if they haven't saved one. Throws ApiError "not_participant" (403) for
+ * anyone else, "not_accepted" (403) for any other status and "not_found" (404).
+ */
+export async function getApplicationContact(id: string, signal?: AbortSignal): Promise<ApplicationContact> {
+  const res = await apiCall<{ contact: ApplicationContact }>(`/api/v1/applications/${encodeURIComponent(id)}/contact`, {
+    signal,
+  });
+  return res.contact;
 }
 
 /** "?status=PENDING,ACCEPTED", or "" without a filter. */

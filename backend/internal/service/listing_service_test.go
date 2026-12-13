@@ -20,6 +20,9 @@ type fakeListings struct {
 	err     error // of every call
 	getErr  error // of GetByID only
 
+	noProfile, noDiscord bool  // answers of ProfileStatus
+	statusErr            error // of ProfileStatus only
+
 	calls     []string
 	gotID     string
 	gotUserID string
@@ -31,6 +34,11 @@ func (f *fakeListings) Create(_ context.Context, captainID string, in domain.Lis
 	f.calls = append(f.calls, "Create")
 	f.gotUserID, f.gotInput = captainID, &in
 	return f.listing, f.err
+}
+
+func (f *fakeListings) ProfileStatus(context.Context, string) (bool, bool, error) {
+	f.calls = append(f.calls, "ProfileStatus")
+	return !f.noProfile, !f.noProfile && !f.noDiscord, f.statusErr
 }
 
 func (f *fakeListings) GetByID(_ context.Context, id string) (*domain.Listing, error) {
@@ -358,6 +366,26 @@ func TestListingPatchErrors(t *testing.T) {
 			_, err := NewListingService(tt.store, nil).Patch(context.Background(), "u1", tt.id, tt.p)
 			if !tt.check(err) || slices.Contains(tt.store.calls, "Update") {
 				t.Errorf("Patch() error = %v, calls %v", err, tt.store.calls)
+			}
+		})
+	}
+}
+
+func TestListingCreateNeedsProfileAndDiscord(t *testing.T) {
+	tests := []struct {
+		name  string
+		store *fakeListings
+		want  error
+	}{
+		{"no profile", &fakeListings{noProfile: true}, domain.ErrProfileRequired},
+		{"no Discord", &fakeListings{noDiscord: true}, domain.ErrDiscordRequired},
+		{"database", &fakeListings{statusErr: errBoom}, errBoom},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			_, err := NewListingService(tt.store, nil).Create(context.Background(), "u1", validInput())
+			if !errors.Is(err, tt.want) || slices.Contains(tt.store.calls, "Create") {
+				t.Errorf("error = %v, calls %v; want %v and no save", err, tt.store.calls, tt.want)
 			}
 		})
 	}

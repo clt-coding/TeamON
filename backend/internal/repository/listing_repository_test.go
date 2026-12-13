@@ -286,3 +286,25 @@ func listingInputOf(l *domain.Listing) domain.ListingInput {
 		Commitment: l.Commitment, VoiceRequired: l.VoiceRequired,
 	}
 }
+
+func TestListingProfileStatus(t *testing.T) {
+	db := testDB(t)
+	listings := NewListingRepository(db)
+	ctx := context.Background()
+
+	withTag, _ := newCaptain(t, db, nil, []string{}, []string{}) // saves "secret_tag"
+	if p, d, err := listings.ProfileStatus(ctx, withTag); err != nil || !p || !d {
+		t.Errorf("ProfileStatus(with Discord) = %v, %v, %v; want true, true", p, d, err)
+	}
+	exec(t, db, `update player_profiles set discord_tag = null where user_id = $1`, withTag)
+	if p, d, err := listings.ProfileStatus(ctx, withTag); err != nil || !p || d {
+		t.Errorf("ProfileStatus(without Discord) = %v, %v, %v; want true, false", p, d, err)
+	}
+	noProfile, _ := newPlayer(t, db)
+	if p, d, err := listings.ProfileStatus(ctx, noProfile); err != nil || p || d {
+		t.Errorf("ProfileStatus(no profile) = %v, %v, %v; want false, false", p, d, err)
+	}
+	if _, _, err := listings.ProfileStatus(cancelled(), withTag); err == nil {
+		t.Error("ProfileStatus(cancelled) gave no error")
+	}
+}

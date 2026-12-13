@@ -66,3 +66,26 @@ func ParseApplicationStatuses(list, def []string) ([]string, error) {
 	}
 	return out, nil
 }
+
+// ParseDecision checks the captain's answer: ACCEPTED or REJECTED, in any
+// case. The error is a *FieldError for "status".
+func ParseDecision(status string) (string, error) {
+	var v validator
+	d := v.enum("status", status, []string{ApplicationAccepted, ApplicationRejected}, "")
+	if d == "" {
+		v.fail("status", "must be ACCEPTED or REJECTED")
+	}
+	if v.err != nil {
+		return "", v.err
+	}
+	return d, nil
+}
+
+// Contact is the other side of an accepted application: the captain sees
+// the applicant's, the applicant the captain's. Discord is nil if they
+// haven't saved one.
+type Contact struct {
+	UserID   string
+	Username *string
+	Discord  *string
+}

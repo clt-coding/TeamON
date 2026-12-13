@@ -204,3 +204,64 @@ func applicationIDs(list []domain.Application) []string {
 	}
 	return ids
 }
+
+func TestApplicationDecide(t *testing.T) {
+	db := testDB(t)
+	apps := NewApplicationRepository(db)
+	ctx := context.Background()
+	captain, _ := newCaptain(t, db, nil, []string{}, []string{})
+	player, _ := newCaptain(t, db, nil, []string{}, []string{})
+	other, _ := newCaptain(t, db, nil, []string{}, []string{})
+	listing := mustCreate(t, NewListingRepository(db), captain, listingInput("Duo"))
+	a, err := apps.Create(ctx, listing.ID, player, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Only the listing's captain.
+	if _, err := apps.Decide(ctx, a.ID, other, "ACCEPTED"); !errors.Is(err, domain.ErrAlreadyAnswered) {
+		t.Errorf("Decide(not the captain) error = %v, want ErrAlreadyAnswered", err)
+	}
+	got, err := apps.Decide(ctx, a.ID, captain, "ACCEPTED")
+	if err != nil || got.Status != "ACCEPTED" || got.RespondedAt == nil {
+		t.Fatalf("Decide() = %+v, %v", got, err)
+	}
+	// The answer stays.
+	if _, err := apps.Decide(ctx, a.ID, captain, "REJECTED"); !errors.Is(err, domain.ErrAlreadyAnswered) {
+		t.Errorf("Decide(again) error = %v, want ErrAlreadyAnswered", err)
+	}
+	if got, _ := apps.GetByID(ctx, a.ID); got.Status != "ACCEPTED" {
+		t.Errorf("status after a second decision = %s, want ACCEPTED", got.Status)
+	}
+
+	// A withdrawn application can't be answered.
+	b, err := apps.Create(ctx, listing.ID, other, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := apps.Withdraw(ctx, b.ID, other); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := apps.Decide(ctx, b.ID, captain, "REJECTED"); !errors.Is(err, domain.ErrAlreadyAnswered) {
+		t.Errorf("Decide(withdrawn) error = %v, want ErrAlreadyAnswered", err)
+	}
+}
+
+func TestApplicationContact(t *testing.T) {
+	db := testDB(t)
+	apps := NewApplicationRepository(db)
+	ctx := context.Background()
+
+	withTag, name := newCaptain(t, db, nil, []string{}, []string{}) // saves "secret_tag"
+	c, err := apps.Contact(ctx, withTag)
+	if err != nil || c.UserID != withTag || *c.Username != name || c.Discord == nil || *c.Discord != "secret_tag" {
+		t.Errorf("Contact() = %+v, %v", c, err)
+	}
+	noProfile, _ := newPlayer(t, db)
+	if c, err := apps.Contact(ctx, noProfile); err != nil || c.Discord != nil {
+		t.Errorf("Contact(no profile) = %+v, %v; want no Discord", c, err)
+	}
+	if _, err := apps.Contact(ctx, "00000000-0000-4000-8000-000000000000"); !errors.Is(err, domain.ErrNotFound) {
+		t.Errorf("Contact(unknown) error = %v, want ErrNotFound", err)
+	}
+}

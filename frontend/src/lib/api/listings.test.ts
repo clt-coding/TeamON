@@ -172,6 +172,7 @@ describe("createListing", () => {
 
   it.each([
     [409, "profile_required"],
+    [409, "discord_required"],
     [409, "too_many_listings"],
     [400, "invalid_field"],
   ])("throws %i %s", async (status, code) => {

@@ -98,6 +98,8 @@ Never edit a migration that is already on `main`: it has been applied and won't 
 | POST   | `/api/v1/applications/{id}/withdraw` | access token\* | withdraws the player's own pending application; see below |
 | GET    | `/api/v1/me/applications`            | access token\* | the player's own applications with their listings          |
 | GET    | `/api/v1/listings/{id}/applications` | access token\* | applications to the author's listing; see below            |
+| PATCH  | `/api/v1/applications/{id}/decision` | access token\* | `{status}` → the captain accepts or rejects; see below      |
+| GET    | `/api/v1/applications/{id}/contact`  | access token\* | the other side's Discord after acceptance; see below       |
 
 \* Also needs a finished registration, otherwise `403 registration_incomplete`.
 
@@ -209,7 +211,7 @@ Lists are always `[]`, never `null`. Optional fields (`discord`, `riotId`, `coun
 
 | Field               | Rules (the database checks the same ones)                                                                             |
 | ------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| `discord`           | 2-64 characters, one line. Private: never in another player's view                                                    |
+| `discord`           | 2-64 characters, one line. Private: never in another player's view. Once saved it can be changed, not removed        |
 | `riotId`            | `Name#TAG`: a name of 3-16 characters and a tag of 3-5 letters or digits                                              |
 | `countryCode`       | ISO 3166-1 two letters, e.g. `PL`                                                                                     |
 | `rank`              | `IRON`, `BRONZE`, `SILVER`, `GOLD`, `PLATINUM`, `EMERALD`, `DIAMOND`, `MASTER`, `GRANDMASTER`, `CHALLENGER` or `null` |
@@ -234,7 +236,9 @@ The API also cleans the input: strings are trimmed and an empty one is saved as 
 
 A body that isn't JSON, or a field of the wrong type (e.g. `"age": "21"`), returns `400 invalid_json`.
 
-**`GET /api/v1/players/{username}`** returns another player's public profile, found by username in any case (`Nyxie` = `nyxie`): `{"profile": {...}}` with the same fields as above **except `discord` and `presenceStatus`**. `404 not_found` when there is no such player or they haven't saved a profile yet. The Discord tag is meant only for the other side of an accepted application (with listings, later).
+**`GET /api/v1/players/{username}`** returns another player's public profile, found by username in any case (`Nyxie` = `nyxie`): `{"profile": {...}}` with the same fields as above **except `discord` and `presenceStatus`**. `404 not_found` when there is no such player or they haven't saved a profile yet. The Discord tag is shared only with the other side of an accepted application (`GET /api/v1/applications/{id}/contact`).
+
+A saved Discord username can be changed but not removed: `PUT /api/v1/me/profile` without it (or with `""`) then returns `400 invalid_field` with `field: "discord"`. Posting a listing and applying both need it, and the other side of an accepted application must be able to reach the player.
 
 ### Avatars
 
@@ -298,7 +302,7 @@ A listing (`{"listing": {...}}` from `GET`, `POST`, `PUT` and `close`):
 | `commitment`         | required: `ONE_DAY` (just for today) or `PERMANENT` (a steady duo / team)           |
 | `voiceRequired`      | `false` by default                                                                  |
 
-Input is cleaned like the profile's, and an invalid field returns `400 invalid_field` with its name. Posting needs a saved profile (`409 profile_required`) and fewer than 5 active listings (`409 too_many_listings`); the database checks both too, so parallel requests can't get around them.
+Input is cleaned like the profile's, and an invalid field returns `400 invalid_field` with its name. Posting needs a saved profile (`409 profile_required`) with a Discord username (`409 discord_required`), so accepted players can reach the captain, and fewer than 5 active listings (`409 too_many_listings`); the database checks the profile and the limit too, so parallel requests can't get around them.
 
 **`PATCH /api/v1/listings/{id}`** (`200`) changes only the fields in the body; the others keep their values, and `{}` returns the listing unchanged. The fields and rules are the table's, checked on the listing as it will be after the change: e.g. changing `type` to `DUO` on a listing with 2 slots needs `"slots": 1` too. `null` is allowed only for `minRank` and `maxRank` (removes the limit). Fields that say who owns the listing or are set by the server (`id`, `author`, `authorId`, `captainId`, `ownerId`, `teamId`, `status`, `closedAt`, `createdAt`, `updatedAt`) return `400 invalid_field` "cannot be changed"; any other unknown field is `400` "unknown field", so a typo doesn't pass silently. A value of the wrong JSON type is also `400 invalid_field` with the field's name.
 
@@ -362,6 +366,16 @@ After a `REJECTED` or `WITHDRAWN` application the player may apply again. The da
 
 Both take an optional `status` filter: `PENDING`, `ACCEPTED`, `REJECTED`, `WITHDRAWN`, as `a,b` or repeated (`?status=PENDING` for the captain's incoming requests); an unknown value is `400 invalid_field` (`field: "status"`). The lists aren't paged: there are few applications per player and per listing. The frontend calls `listMyApplications({ status })` and `listListingApplications(listingId, { status })` from `lib/api`.
 
+**`PATCH /api/v1/applications/{id}/decision`** `{"status": "ACCEPTED"}` or `{"status": "REJECTED"}` is the captain's answer to a `PENDING` application of their listing (active or closed): `200` with the application, its `respondedAt` set to the time of the decision. Errors: `400 invalid_field` (another status, `field: "status"`), `404 not_found`, `403 not_owner` (not the listing's author), `409 application_withdrawn` (the player withdrew it) and `409 already_answered` (a decision was already saved). The existing status always stays: the update only changes a row that is still `PENDING` and belongs to the captain's listing. The frontend calls `decideApplication(id, "ACCEPTED" | "REJECTED")`.
+
+**`GET /api/v1/applications/{id}/contact`** shares Discord once an application is `ACCEPTED`: the captain gets the applicant's, the applicant gets the captain's, as saved in their profile (`player_profiles.discord_tag`):
+
+```json
+{ "contact": { "userId": "…", "username": "nyxie", "discord": "nyx_tag" } }
+```
+
+`discord` is `null` only for older accounts that posted before Discord was required. Anyone else gets `403 not_participant`; for any other status it is `403 not_accepted`; an unknown id is `404 not_found`. This is the only endpoint that returns another player's Discord. The frontend calls `getApplicationContact(id)`.
+
 ### Calling the API from the frontend (CORS)
 
 The browser may call the API only from origins in `CORS_ALLOWED_ORIGINS`. In development it defaults to the Vite servers (`http://localhost:5173`, `:4173`), so nothing needs configuring locally. Requests must send cookies, or `refresh` / `logout` won't see the refresh token. The frontend's API client (`frontend/src/lib/api`, see [frontend/README.md](../frontend/README.md#calling-the-api)) already does this, and reads the API address from `VITE_API_URL`:
@@ -403,7 +417,7 @@ TEST_DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:54322/postgres go tes
 1. **01 Health & validation**: validation errors, missing/invalid tokens, CORS. Runs on its own.
 2. **02 Sign-up: request code**: sends a code to a new address. If the API has `RESEND_API_KEY` set (real emails), first put **your own address** in the environment variable **`testEmail`**: each run uses a `+` alias of it (`you+pm1795…@gmail.com`), which arrives in your normal inbox. Resend rejects `@example.com`, which the collection uses when `testEmail` is empty; that works only without `RESEND_API_KEY`.
 3. Copy the code from the inbox (or, without `RESEND_API_KEY`, from the server log: `Twój kod TeamON: 123456`) into the environment variable **`otp_code`**.
-4. **03 Sign-up: finish**: verify, registration (with its validation errors), `/me`, saving the profile (with a validation error), the public profile, the player's status, listings (create, search, update, patch with its validation errors, applications and their lists, close, delete), an avatar upload with a crop, refresh, logout, password login. The avatar requests send `postman/avatar.png`: in Postman set **Settings → General → Working directory** to `backend/postman` (or pick the file again in the request).
+4. **03 Sign-up: finish**: verify, registration (with its validation errors), `/me`, saving the profile (with a validation error), the public profile, the player's status, listings (create, search, update, patch with its validation errors, applications, their lists, decisions and contacts, close, delete), an avatar upload with a crop, refresh, logout, password login. The avatar requests send `postman/avatar.png`: in Postman set **Settings → General → Working directory** to `backend/postman` (or pick the file again in the request).
 5. **04 Lockout** (optional): 5 wrong passwords, then checks the right one is refused. That account stays locked for 15 minutes.
 6. **05 Delete account** (optional): signs in, deletes the account and checks that nothing works with it any more. Run it instead of 04: a locked account can't sign in with its password.
 
