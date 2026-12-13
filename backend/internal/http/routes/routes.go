@@ -73,6 +73,8 @@ func New(d Deps) http.Handler {
 	mux.Handle("GET /api/v1/listings/{id}/applications", registered(d.Apps.ListForListing))
 	mux.Handle("POST /api/v1/applications/{id}/withdraw", registered(d.Apps.Withdraw))
 	mux.Handle("GET /api/v1/me/applications", registered(d.Apps.ListMine))
+	mux.Handle("PATCH /api/v1/applications/{id}/decision", registered(d.Apps.Decide))
+	mux.Handle("GET /api/v1/applications/{id}/contact", registered(d.Apps.Contact))
 
 	return middleware.Logger(d.Log)(middleware.CORS(d.CORSOrigins)(mux))
 }

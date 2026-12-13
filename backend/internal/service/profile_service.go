@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"errors"
 
 	"github.com/clt-coding/TeamON/backend/internal/domain"
 )
@@ -35,6 +36,17 @@ func (s *ProfileService) UpdateOwn(ctx context.Context, userID string, in domain
 	clean, err := in.Normalize()
 	if err != nil {
 		return nil, err
+	}
+	// A saved Discord username can be changed but not removed: captains and
+	// accepted players must be able to reach each other.
+	if clean.DiscordTag == nil {
+		current, err := s.profiles.GetByUserID(ctx, userID)
+		switch {
+		case err == nil && current.DiscordTag != nil:
+			return nil, &domain.FieldError{Field: "discord", Message: "can be changed, but not removed"}
+		case err != nil && !errors.Is(err, domain.ErrNotFound):
+			return nil, err
+		}
 	}
 	return s.profiles.Upsert(ctx, userID, clean)
 }

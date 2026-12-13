@@ -12,6 +12,7 @@ import (
 type fakeProfiles struct {
 	profile *domain.Profile
 	err     error
+	getErr  error // of GetByUserID only
 
 	gotUserID   string
 	gotUsername string
@@ -20,6 +21,9 @@ type fakeProfiles struct {
 
 func (f *fakeProfiles) GetByUserID(_ context.Context, userID string) (*domain.Profile, error) {
 	f.gotUserID = userID
+	if f.getErr != nil {
+		return nil, f.getErr
+	}
 	return f.profile, f.err
 }
 
@@ -107,6 +111,31 @@ func TestProfileGetPublicErrors(t *testing.T) {
 	for _, storeErr := range []error{domain.ErrNotFound, errBoom} {
 		if _, err := NewProfileService(&fakeProfiles{err: storeErr}).GetPublic(context.Background(), "nyxie"); !errors.Is(err, storeErr) {
 			t.Errorf("error = %v, want %v", err, storeErr)
+		}
+	}
+}
+
+func TestProfileUpdateOwnKeepsDiscord(t *testing.T) {
+	// A saved Discord can't be removed…
+	store := &fakeProfiles{profile: &domain.Profile{UserID: "u1", DiscordTag: strPtr("nyxie")}}
+	_, err := NewProfileService(store).UpdateOwn(context.Background(), "u1", domain.ProfileInput{DiscordTag: strPtr("  ")})
+	var fe *domain.FieldError
+	if !errors.As(err, &fe) || fe.Field != "discord" || store.gotInput != nil {
+		t.Errorf("removing Discord: error = %v, saved %v; want a FieldError for discord and no save", err, store.gotInput)
+	}
+
+	// …but it can be changed.
+	if _, err := NewProfileService(store).UpdateOwn(context.Background(), "u1", domain.ProfileInput{DiscordTag: strPtr("nyx2")}); err != nil {
+		t.Errorf("changing Discord: %v", err)
+	}
+
+	// Without one saved, it may stay empty (also for a new profile).
+	for _, store := range []*fakeProfiles{
+		{profile: &domain.Profile{UserID: "u1"}},
+		{profile: &domain.Profile{UserID: "u1"}, getErr: domain.ErrNotFound},
+	} {
+		if _, err := NewProfileService(store).UpdateOwn(context.Background(), "u1", domain.ProfileInput{}); err != nil || store.gotInput == nil {
+			t.Errorf("no Discord before or after: %v", err)
 		}
 	}
 }

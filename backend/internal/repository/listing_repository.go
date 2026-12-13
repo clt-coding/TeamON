@@ -87,6 +87,19 @@ func (r *ListingRepository) Create(ctx context.Context, captainID string, in dom
 	return l, err
 }
 
+// ProfileStatus reports whether the player saved a profile and a Discord
+// username in it (both are needed to post a listing).
+func (r *ListingRepository) ProfileStatus(ctx context.Context, userID string) (hasProfile, hasDiscord bool, err error) {
+	err = r.db.QueryRow(ctx, `
+		select true, coalesce(btrim(discord_tag) <> '', false)
+		from player_profiles
+		where user_id = $1`, userID).Scan(&hasProfile, &hasDiscord)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, false, nil
+	}
+	return hasProfile, hasDiscord, err
+}
+
 // GetByID returns a listing in any status, or domain.ErrNotFound. id must be
 // a UUID (domain.IsUUID).
 func (r *ListingRepository) GetByID(ctx context.Context, id string) (*domain.Listing, error) {

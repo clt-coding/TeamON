@@ -138,6 +138,18 @@ func (applicationStub) ListForListing(_ context.Context, _, id string, _ []strin
 	}
 	return []domain.Application{}, nil
 }
+func (applicationStub) Decide(_ context.Context, _, id, _ string) (*domain.Application, error) {
+	if id != "known" {
+		return nil, domain.ErrNotFound
+	}
+	return &domain.Application{ID: id}, nil
+}
+func (applicationStub) Contact(_ context.Context, _, id string) (*domain.Contact, error) {
+	if id != "known" {
+		return nil, domain.ErrNotFound
+	}
+	return &domain.Contact{UserID: "u"}, nil
+}
 func (applicationStub) Withdraw(_ context.Context, _, id string) (*domain.Application, error) {
 	if id != "known" {
 		return nil, domain.ErrNotFound
@@ -266,6 +278,16 @@ func TestRoutes(t *testing.T) {
 		{http.MethodGet, "/api/v1/listings/known/applications", "registered", http.StatusOK},
 		{http.MethodGet, "/api/v1/listings/other/applications", "registered", http.StatusNotFound},
 		{http.MethodPut, "/api/v1/listings/known/applications", "registered", http.StatusMethodNotAllowed},
+		{http.MethodPatch, "/api/v1/applications/known/decision", "", http.StatusUnauthorized},
+		{http.MethodPatch, "/api/v1/applications/known/decision", "good", http.StatusForbidden},
+		{http.MethodPatch, "/api/v1/applications/known/decision", "registered", http.StatusOK},
+		{http.MethodPatch, "/api/v1/applications/other/decision", "registered", http.StatusNotFound},
+		{http.MethodPost, "/api/v1/applications/known/decision", "registered", http.StatusMethodNotAllowed},
+		{http.MethodGet, "/api/v1/applications/known/contact", "", http.StatusUnauthorized},
+		{http.MethodGet, "/api/v1/applications/known/contact", "good", http.StatusForbidden},
+		{http.MethodGet, "/api/v1/applications/known/contact", "registered", http.StatusOK},
+		{http.MethodGet, "/api/v1/applications/other/contact", "registered", http.StatusNotFound},
+		{http.MethodPost, "/api/v1/applications/known/contact", "registered", http.StatusMethodNotAllowed},
 		{http.MethodGet, "/api/v1/me/applications", "", http.StatusUnauthorized},
 		{http.MethodGet, "/api/v1/me/applications", "good", http.StatusForbidden},
 		{http.MethodGet, "/api/v1/me/applications", "registered", http.StatusOK},
@@ -367,6 +389,7 @@ func TestRoutesEndedSession(t *testing.T) {
 		"GET /listings/known", "PUT /listings/known", "PATCH /listings/known", "DELETE /listings/known", "POST /listings/known/close", "GET /me/listings",
 		"POST /listings/known/applications", "POST /applications/known/withdraw",
 		"GET /listings/known/applications", "GET /me/applications",
+		"PATCH /applications/known/decision", "GET /applications/known/contact",
 	} {
 		method, path, _ := strings.Cut(route, " ")
 		r := httptest.NewRequest(method, "/api/v1"+path, strings.NewReader(`{}`))

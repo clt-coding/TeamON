@@ -1,5 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { applyToListing, listListingApplications, listMyApplications, withdrawApplication } from "./applications";
+import {
+  applyToListing,
+  decideApplication,
+  getApplicationContact,
+  listListingApplications,
+  listMyApplications,
+  withdrawApplication,
+} from "./applications";
 import { API_URL, setAccessToken } from "./client";
 import { fetchCall, jsonResponse, mockFetch } from "./testUtils";
 import type { Application, Listing, PublicPlayerProfile } from "./types";
@@ -166,5 +173,51 @@ describe("listListingApplications", () => {
   ])("throws %i %s", async (status, code) => {
     mockFetch(jsonResponse(status, { error: "nope", code }));
     await expect(listListingApplications(listingId)).rejects.toMatchObject({ status, code });
+  });
+});
+
+describe("decideApplication", () => {
+  it("PATCHes the decision and returns the application", async () => {
+    const accepted = { ...application, status: "ACCEPTED", respondedAt: "2026-12-12T15:00:00Z" };
+    const fetch = mockFetch(jsonResponse(200, { application: accepted }));
+
+    await expect(decideApplication(application.id, "ACCEPTED")).resolves.toEqual(accepted);
+
+    const call = fetchCall(fetch);
+    expect(call.url).toBe(`${API_URL}/api/v1/applications/${application.id}/decision`);
+    expect(call.method).toBe("PATCH");
+    expect(call.body).toEqual({ status: "ACCEPTED" });
+  });
+
+  it.each([
+    [403, "not_owner"],
+    [404, "not_found"],
+    [409, "application_withdrawn"],
+    [409, "already_answered"],
+  ])("throws %i %s", async (status, code) => {
+    mockFetch(jsonResponse(status, { error: "nope", code }));
+    await expect(decideApplication(application.id, "REJECTED")).rejects.toMatchObject({ status, code });
+  });
+});
+
+describe("getApplicationContact", () => {
+  it("GETs the other side's Discord", async () => {
+    const contact = { userId: profile.userId, username: "nyxie", discord: "nyx_tag" };
+    const fetch = mockFetch(jsonResponse(200, { contact }));
+
+    await expect(getApplicationContact(application.id)).resolves.toEqual(contact);
+
+    const call = fetchCall(fetch);
+    expect(call.url).toBe(`${API_URL}/api/v1/applications/${application.id}/contact`);
+    expect(call.method).toBe("GET");
+  });
+
+  it.each([
+    [403, "not_participant"],
+    [403, "not_accepted"],
+    [404, "not_found"],
+  ])("throws %i %s", async (status, code) => {
+    mockFetch(jsonResponse(status, { error: "nope", code }));
+    await expect(getApplicationContact(application.id)).rejects.toMatchObject({ status, code });
   });
 });

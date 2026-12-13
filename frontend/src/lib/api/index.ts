@@ -14,6 +14,8 @@ export type { RegisterInput } from "./auth";
 export {
   APPLICATION_LIMITS,
   applyToListing,
+  decideApplication,
+  getApplicationContact,
   listListingApplications,
   listMyApplications,
   withdrawApplication,
@@ -59,6 +61,8 @@ export {
 export type {
   ApiErrorCode,
   Application,
+  ApplicationContact,
+  ApplicationDecision,
   ApplicationFilters,
   ApplicationStatus,
   AuthErrorCode,

@@ -42,7 +42,9 @@ export async function getMyProfile(signal?: AbortSignal): Promise<PlayerProfile 
  * the editable fields are sent.
  *
  * An invalid field throws ApiError "invalid_field" (400) whose `field` names
- * it ("riotId", "age"…) and whose message says what is wrong.
+ * it ("riotId", "age"…) and whose message says what is wrong. A saved Discord
+ * can be changed but not removed: sending it empty gives "invalid_field" for
+ * "discord".
  */
 export async function updateMyProfile(input: ProfileInput, signal?: AbortSignal): Promise<PlayerProfile> {
   const res = await apiCall<{ profile: PlayerProfile }>("/api/v1/me/profile", {

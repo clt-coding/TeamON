@@ -21,6 +21,8 @@ type ApplicationService interface {
 	Withdraw(ctx context.Context, userID, id string) (*domain.Application, error)
 	ListMine(ctx context.Context, userID string, status []string) ([]domain.Application, error)
 	ListForListing(ctx context.Context, userID, listingID string, status []string) ([]domain.Application, error)
+	Decide(ctx context.Context, userID, id, status string) (*domain.Application, error)
+	Contact(ctx context.Context, userID, id string) (*domain.Contact, error)
 }
 
 type Application struct {
@@ -108,6 +110,50 @@ func (h *Application) ListForListing(w http.ResponseWriter, r *http.Request) {
 		out[i] = receivedApplicationJSON{applicationJSON: toApplicationJSON(&list[i]), Applicant: toPublicProfileJSON(list[i].Applicant)}
 	}
 	httpx.WriteJSON(w, http.StatusOK, map[string]any{"applications": out})
+}
+
+// Decide handles PATCH /api/v1/applications/{id}/decision: the captain's
+// answer, {"status": "ACCEPTED"} or {"status": "REJECTED"}.
+func (h *Application) Decide(w http.ResponseWriter, r *http.Request) {
+	userID, ok := signedInUser(w, r)
+	if !ok {
+		return
+	}
+	var req struct {
+		Status string `json:"status"`
+	}
+	if !decodeJSON(w, r, &req) {
+		return
+	}
+	a, err := h.svc.Decide(r.Context(), userID, r.PathValue("id"), req.Status)
+	if err != nil {
+		writeServiceError(w, r, h.log, err, "application not found")
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{"application": toApplicationJSON(a)})
+}
+
+// Contact handles GET /api/v1/applications/{id}/contact: the other side's
+// Discord username, only for an ACCEPTED application.
+func (h *Application) Contact(w http.ResponseWriter, r *http.Request) {
+	userID, ok := signedInUser(w, r)
+	if !ok {
+		return
+	}
+	c, err := h.svc.Contact(r.Context(), userID, r.PathValue("id"))
+	if err != nil {
+		writeServiceError(w, r, h.log, err, "application not found")
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{"contact": contactJSON{
+		UserID: c.UserID, Username: c.Username, Discord: c.Discord,
+	}})
+}
+
+type contactJSON struct {
+	UserID   string  `json:"userId"`
+	Username *string `json:"username"`
+	Discord  *string `json:"discord"` // null if they haven't saved one
 }
 
 // queryList reads a list parameter given as "a,b" or repeated.

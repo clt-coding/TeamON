@@ -10,6 +10,7 @@ import (
 // (implemented by *repository.ListingRepository).
 type ListingStore interface {
 	Create(ctx context.Context, captainID string, in domain.ListingInput) (*domain.Listing, error)
+	ProfileStatus(ctx context.Context, userID string) (hasProfile, hasDiscord bool, err error)
 	GetByID(ctx context.Context, id string) (*domain.Listing, error)
 	Update(ctx context.Context, id, captainID string, in domain.ListingInput) (*domain.Listing, error)
 	Close(ctx context.Context, id, captainID string) (*domain.Listing, error)
@@ -39,11 +40,22 @@ type ListingPage struct {
 	NextCursor string
 }
 
-// Create validates and posts a listing of the signed-in player.
+// Create validates and posts a listing of the signed-in player. The player
+// needs a saved profile (domain.ErrProfileRequired) with a Discord username
+// (domain.ErrDiscordRequired), so accepted players can reach the captain.
 func (s *ListingService) Create(ctx context.Context, userID string, in domain.ListingInput) (*domain.Listing, error) {
 	clean, err := in.Normalize()
 	if err != nil {
 		return nil, err
+	}
+	hasProfile, hasDiscord, err := s.listings.ProfileStatus(ctx, userID)
+	switch {
+	case err != nil:
+		return nil, err
+	case !hasProfile:
+		return nil, domain.ErrProfileRequired
+	case !hasDiscord:
+		return nil, domain.ErrDiscordRequired
 	}
 	return s.listings.Create(ctx, userID, clean)
 }
