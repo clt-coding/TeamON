@@ -21,8 +21,11 @@
   transform: rotate(90deg);
   transition: transform 0.2s;
 }
+/* Focus colours the border, like an open dropdown. */
+.trigger:focus-visible,
 .trigger.open {
   border-color: var(--purple-border);
+  outline: none;
 }
 .trigger.open svg {
   transform: rotate(-90deg);
@@ -33,6 +36,10 @@
   border-radius: 3px;
   border-color: var(--line);
   background: var(--surface);
+}
+/* Focus highlights the whole box, not the search input inside it. */
+.panel:focus-within {
+  border-color: var(--purple-border);
 }
 .search {
   display: flex;
@@ -50,6 +57,9 @@
   background: transparent;
   color: var(--white);
   font-size: 10px;
+}
+.search input:focus-visible {
+  outline: none;
 }
 .list {
   max-height: 220px;
@@ -81,4 +91,35 @@
   padding: 12px 10px;
   color: var(--muted-dim);
   font-size: 10px;
+}
+
+/* Form: same size and text as the other form fields (options at 13px, like the rank list). */
+.form .trigger {
+  min-height: 46px;
+  padding: 12px 14px;
+  border-radius: 8px;
+  background: var(--surface-2);
+  color: var(--white);
+  font-size: inherit;
+}
+.form .trigger:focus-visible,
+.form .trigger.open,
+.form .panel:focus-within {
+  border-color: var(--purple);
+}
+.form .panel {
+  border-radius: 8px;
+  background: var(--surface-2);
+}
+.form .search {
+  padding: 10px 12px;
+}
+.form .search input,
+.form .list label,
+.form .none {
+  font-size: 13px;
+}
+.form .list label {
+  padding: 8px 12px;
+  color: var(--white);
 }

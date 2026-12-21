@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { Icon } from "../../../../components/ui/Icon";
 import { RANK_TIERS, rankEmblem, type RankTier } from "../../../../data/ranks";
 import { cx } from "../../../../utils/cx";
@@ -19,6 +19,7 @@ export function RankSelect({ id, value, onChange, unrankedLabel }: RankSelectPro
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const listRef = useRef<HTMLUListElement>(null);
 
   const options: { value: RankTier | ""; label: string; emblem: string }[] = [
     { value: "", label: unrankedLabel, emblem: rankEmblem("") },
@@ -47,6 +48,21 @@ export function RankSelect({ id, value, onChange, unrankedLabel }: RankSelectPro
     };
   }, [open]);
 
+  // Opening moves focus to the picked rank, so the list shows it has focus.
+  useEffect(() => {
+    if (open) listRef.current?.querySelector<HTMLElement>("[aria-selected=true]")?.focus();
+  }, [open]);
+
+  /** Moves focus between the ranks with the arrow, Home and End keys. */
+  function moveFocus(event: ReactKeyboardEvent<HTMLUListElement>) {
+    const items = [...event.currentTarget.querySelectorAll<HTMLElement>("[role=option]")];
+    const index = items.indexOf(document.activeElement as HTMLElement);
+    const next = { ArrowDown: index + 1, ArrowUp: index - 1, Home: 0, End: items.length - 1 }[event.key];
+    if (next === undefined) return;
+    event.preventDefault();
+    items[Math.min(Math.max(next, 0), items.length - 1)]?.focus();
+  }
+
   function pick(next: RankTier | "") {
     onChange(next);
     setOpen(false);
@@ -70,7 +86,14 @@ export function RankSelect({ id, value, onChange, unrankedLabel }: RankSelectPro
         <Icon name="chevron" size={14} />
       </button>
       {open && (
-        <ul className={styles.rankList} id={`${id}-list`} role="listbox" aria-labelledby={id}>
+        <ul
+          ref={listRef}
+          className={styles.rankList}
+          id={`${id}-list`}
+          role="listbox"
+          aria-labelledby={id}
+          onKeyDown={moveFocus}
+        >
           {options.map((option) => (
             <li
               key={option.value || "unranked"}

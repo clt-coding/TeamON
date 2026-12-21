@@ -193,19 +193,16 @@ export function PlayerListingForm({ player, profile, saveProfile }: PlayerListin
             </Field>
             {hasDivisions(form.rankTier) && (
               <Field id="listing-division" label={t("profile.editModal.division")} error={error("rankDivision")}>
-                <select
+                <SearchSelect
                   id="listing-division"
+                  searchable={false}
+                  options={ROMAN.map((roman, index) => ({ value: String(index + 1), label: roman }))}
                   value={form.rankDivision}
-                  onChange={(event) => update("rankDivision", event.target.value)}
-                  {...describedBy("listing-division", undefined, error("rankDivision"))}
-                >
-                  <option value="">{t("profile.editModal.divisionPlaceholder")}</option>
-                  {ROMAN.map((roman, index) => (
-                    <option key={roman} value={String(index + 1)}>
-                      {roman}
-                    </option>
-                  ))}
-                </select>
+                  onChange={(value) => update("rankDivision", value)}
+                  placeholder={t("profile.editModal.divisionPlaceholder")}
+                  invalid={Boolean(errors.rankDivision)}
+                  describedBy={errors.rankDivision ? "listing-division-error" : undefined}
+                />
               </Field>
             )}
           </div>
@@ -266,7 +263,12 @@ export function PlayerListingForm({ player, profile, saveProfile }: PlayerListin
             <small id="listing-champions-hint" className={styles.hint}>
               {championsHint}
             </small>
-            <ChampionFilter labelId="listing-champions-label" value={form.champions} onChange={updateChampions} />
+            <ChampionFilter
+              labelId="listing-champions-label"
+              variant="form"
+              value={form.champions}
+              onChange={updateChampions}
+            />
             {errors.champions && (
               <span className={styles.error} role="alert">
                 {t(errors.champions)}

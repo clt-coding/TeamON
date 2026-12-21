@@ -287,19 +287,16 @@ export function EditProfileModal({ player, onSave, onCancel }: EditProfileModalP
 
               {hasDivisions(form.rankTier) && (
                 <Field id="edit-division" label={t("profile.editModal.division")} error={error("rankDivision")}>
-                  <select
+                  <SearchSelect
                     id="edit-division"
+                    searchable={false}
+                    options={ROMAN.map((roman, index) => ({ value: String(index + 1), label: roman }))}
                     value={form.rankDivision}
-                    onChange={(event) => update("rankDivision", event.target.value)}
-                    {...describedBy("edit-division", undefined, error("rankDivision"))}
-                  >
-                    <option value="">{t("profile.editModal.divisionPlaceholder")}</option>
-                    {ROMAN.map((roman, index) => (
-                      <option key={roman} value={String(index + 1)}>
-                        {roman}
-                      </option>
-                    ))}
-                  </select>
+                    onChange={(value) => update("rankDivision", value)}
+                    placeholder={t("profile.editModal.divisionPlaceholder")}
+                    invalid={Boolean(errors.rankDivision)}
+                    describedBy={errors.rankDivision ? "edit-division-error" : undefined}
+                  />
                 </Field>
               )}
             </div>

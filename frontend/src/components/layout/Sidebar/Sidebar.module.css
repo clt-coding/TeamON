@@ -151,16 +151,6 @@
   border-color: var(--purple-light);
   box-shadow: 0 0 0 1px var(--purple-light);
 }
-.filterGroup select {
-  width: 100%;
-  padding: 10px;
-  border: 1px solid #2a2931;
-  border-radius: 3px;
-  font-size: 10px;
-  border-color: var(--line);
-  background: var(--surface-3);
-  color: var(--muted-strong);
-}
 .voiceFilter div {
   display: grid;
   grid-template-columns: 1fr 1fr;

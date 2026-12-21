@@ -197,7 +197,9 @@
   background: var(--surface-2);
   color: var(--white);
   cursor: pointer;
+  outline: none;
 }
+.rankTrigger:focus-visible,
 .rankTrigger[aria-expanded="true"] {
   border-color: var(--purple);
 }
@@ -229,6 +231,10 @@
   border-radius: 8px;
   background: var(--surface-2);
   box-shadow: var(--shadow-card);
+}
+/* Focus highlights the whole list, not the option inside it. */
+.rankList:focus-within {
+  border-color: var(--purple);
 }
 .rankList li {
   display: flex;

@@ -15,7 +15,6 @@
   border: 1px solid var(--line);
   border-radius: 8px;
   color: var(--white);
-  font-size: 13px;
   text-align: left;
   cursor: pointer;
   outline: none;
@@ -62,6 +61,11 @@
   box-shadow: 0 16px 40px rgba(0, 0, 0, 0.35);
 }
 
+/* Focus highlights the whole box, not the search input inside it. */
+.panel:focus-within {
+  border-color: var(--purple);
+}
+
 .search {
   display: flex;
   align-items: center;
@@ -78,6 +82,10 @@
   background: transparent;
   color: var(--white);
   font-size: 13px;
+}
+
+.search input:focus-visible {
+  outline: none;
 }
 
 .list {
@@ -124,4 +132,44 @@
   padding: 12px;
   color: var(--muted);
   font-size: 13px;
+}
+
+/* Compact: matches the other sidebar filters. */
+.compact .trigger {
+  min-height: 0;
+  padding: 10px;
+  border-radius: 3px;
+  background: var(--surface-3);
+  color: var(--muted-strong);
+  font-size: 10px;
+}
+
+.compact .trigger:focus-visible,
+.compact .trigger.open,
+.compact .panel:focus-within {
+  border-color: var(--purple-border);
+}
+
+/* In the flow, like the champion filter, so the scrolling sidebar grows. */
+.compact .panel {
+  position: static;
+  margin-top: 6px;
+  box-shadow: none;
+  border-radius: 3px;
+  background: var(--surface);
+}
+
+.compact .item {
+  padding: 6px 10px;
+  color: var(--muted-strong);
+  font-size: 10px;
+}
+
+.compact .item:hover,
+.compact .item:focus-visible {
+  background: var(--surface-hover);
+}
+
+.compact .item.active {
+  color: var(--purple-light);
 }

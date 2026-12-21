@@ -94,7 +94,8 @@ describe("Sidebar", () => {
 
   it("reports the picked language code", async () => {
     const { filters, onFiltersChange } = setup();
-    await userEvent.selectOptions(screen.getByLabelText("JĘZYK"), "Niemiecki");
+    await userEvent.click(screen.getByRole("button", { name: "JĘZYK Dowolny język" }));
+    await userEvent.click(screen.getByRole("button", { name: "Niemiecki" }));
     expect(onFiltersChange).toHaveBeenCalledWith({ ...filters, language: "DE" });
   });
 

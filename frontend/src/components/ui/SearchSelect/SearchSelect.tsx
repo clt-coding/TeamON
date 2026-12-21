@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { cx } from "../../../utils/cx";
 import { Icon } from "../Icon";
 import styles from "./SearchSelect.module.css";
@@ -14,13 +14,19 @@ interface BaseProps {
   options: SelectOption[];
   /** Trigger text when nothing is picked. */
   placeholder: string;
+  /** Shows a search box above the options (default true). */
+  searchable?: boolean;
   /** Label and placeholder of the search box. */
-  searchLabel: string;
+  searchLabel?: string;
   /** Shown when the search matches nothing. */
-  noResults: string;
+  noResults?: string;
+  /** Smaller look, for the sidebar filters. */
+  compact?: boolean;
   invalid?: boolean;
   /** Ids of the hint / error, for aria-describedby. */
   describedBy?: string;
+  /** Ids of the labels, for aria-labelledby (instead of a <label htmlFor>). */
+  labelledBy?: string;
 }
 
 interface SingleProps extends BaseProps {
@@ -39,18 +45,50 @@ interface MultipleProps extends BaseProps {
 
 export type SearchSelectProps = SingleProps | MultipleProps;
 
+/** Moves focus between the options with the arrow, Home and End keys. */
+function moveFocus(event: ReactKeyboardEvent<HTMLElement>) {
+  const items = [...event.currentTarget.querySelectorAll<HTMLElement>("button, input[type=checkbox]")];
+  const index = items.indexOf(document.activeElement as HTMLElement);
+  const next = {
+    ArrowDown: index + 1,
+    ArrowUp: index - 1,
+    Home: 0,
+    End: items.length - 1,
+  }[event.key];
+  if (next === undefined) return;
+  event.preventDefault();
+  items[Math.min(Math.max(next, 0), items.length - 1)]?.focus();
+}
+
 /**
- * Dropdown with a search box. Single mode picks one option and closes;
- * multiple mode shows a checkbox per option.
+ * Dropdown with an optional search box. Single mode picks one option and
+ * closes; multiple mode shows a checkbox per option.
  */
 export function SearchSelect(props: SearchSelectProps) {
-  const { id, options, placeholder, searchLabel, noResults, invalid, describedBy } = props;
+  const {
+    id,
+    options,
+    placeholder,
+    searchable = true,
+    searchLabel = "",
+    noResults = "",
+    compact,
+    invalid,
+    describedBy,
+    labelledBy,
+  } = props;
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const rootRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const listRef = useRef<HTMLUListElement>(null);
 
-  const selected = props.multiple ? props.value : props.value ? [props.value] : [];
+  // A single value counts as picked only if it is one of the options ("" may be one, e.g. "any").
+  const selected = props.multiple
+    ? props.value
+    : options.some((option) => option.value === props.value)
+      ? [props.value]
+      : [];
 
   function close(focusTrigger = false) {
     setOpen(false);
@@ -84,6 +122,13 @@ export function SearchSelect(props: SearchSelectProps) {
     };
   }, [open]);
 
+  // Without a search box, opening moves focus to the picked option (or the first).
+  useEffect(() => {
+    if (!open || searchable) return;
+    const list = listRef.current;
+    (list?.querySelector<HTMLElement>("[aria-pressed=true]") ?? list?.querySelector<HTMLElement>("button, input"))?.focus();
+  }, [open, searchable]);
+
   const needle = query.trim().toLowerCase();
   const matches = options.filter((option) => option.label.toLowerCase().includes(needle));
   // In multiple mode, picked options come first (sort is stable).
@@ -111,7 +156,7 @@ export function SearchSelect(props: SearchSelectProps) {
         : labels.join(", ");
 
   return (
-    <div className={styles.root} ref={rootRef}>
+    <div className={cx(styles.root, compact && styles.compact)} ref={rootRef}>
       <button
         ref={triggerRef}
         id={id}
@@ -121,36 +166,39 @@ export function SearchSelect(props: SearchSelectProps) {
         aria-controls={`${id}-panel`}
         aria-invalid={invalid}
         aria-describedby={describedBy}
+        aria-labelledby={labelledBy && `${labelledBy} ${id}-value`}
         onClick={() => (open ? close() : setOpen(true))}
       >
-        <span>{summary}</span>
+        <span id={`${id}-value`}>{summary}</span>
         <Icon name="chevron" size={14} />
       </button>
 
       {open && (
         <div className={styles.panel} id={`${id}-panel`}>
-          <label className={styles.search}>
-            <Icon name="search" size={14} />
-            <input
-              autoFocus
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              onKeyDown={(event) => {
-                // Enter picks the first match instead of submitting the form.
-                if (event.key === "Enter") {
-                  event.preventDefault();
-                  if (visible[0]) pick(visible[0].value);
-                }
-              }}
-              placeholder={searchLabel}
-              aria-label={searchLabel}
-            />
-          </label>
+          {searchable && (
+            <label className={styles.search}>
+              <Icon name="search" size={14} />
+              <input
+                autoFocus
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                onKeyDown={(event) => {
+                  // Enter picks the first match instead of submitting the form.
+                  if (event.key === "Enter") {
+                    event.preventDefault();
+                    if (visible[0]) pick(visible[0].value);
+                  }
+                }}
+                placeholder={searchLabel}
+                aria-label={searchLabel}
+              />
+            </label>
+          )}
 
           {visible.length === 0 ? (
             <p className={styles.none}>{noResults}</p>
           ) : (
-            <ul className={styles.list}>
+            <ul className={styles.list} ref={listRef} onKeyDown={moveFocus}>
               {visible.map((option) => (
                 <li key={option.value}>
                   {props.multiple ? (

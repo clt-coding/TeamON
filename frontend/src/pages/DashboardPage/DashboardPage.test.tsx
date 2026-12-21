@@ -127,11 +127,16 @@ describe("DashboardPage", () => {
     expect(cardHeadings().sort()).toEqual(["brix", "kasia_top"]);
   });
 
+  async function pickLanguage(name: string) {
+    await userEvent.click(screen.getByRole("button", { name: /^JĘZYK/ }));
+    await userEvent.click(screen.getByRole("button", { name }));
+  }
+
   it("filters by language", async () => {
     await renderDashboard();
-    await userEvent.selectOptions(screen.getByLabelText("JĘZYK"), "Niemiecki");
+    await pickLanguage("Niemiecki");
     expect(cardHeadings()).toEqual(["zoria"]);
-    await userEvent.selectOptions(screen.getByLabelText("JĘZYK"), "Dowolny język");
+    await pickLanguage("Dowolny język");
     expect(cardHeadings()).toHaveLength(3);
   });
 
@@ -167,7 +172,7 @@ describe("DashboardPage", () => {
   it("stacks filters and clears them all", async () => {
     await renderDashboard();
     await userEvent.click(screen.getByRole("button", { name: /Jungle/, pressed: false }));
-    await userEvent.selectOptions(screen.getByLabelText("JĘZYK"), "Niemiecki");
+    await pickLanguage("Niemiecki");
     expect(cardHeadings()).toEqual(["zoria"]);
     await userEvent.click(screen.getByRole("button", { name: "Tak" }));
     expect(screen.getByText("Brak dostępnych graczy :(")).toBeInTheDocument();
