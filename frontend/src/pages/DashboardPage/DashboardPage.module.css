@@ -11,8 +11,13 @@
   display: flex;
   flex-direction: column;
   padding: 50px 0 0;
+  transition: padding-top 0.28s ease;
 }
-/* Header and results line stay put; side padding lives here so the scrollbar hugs the edge. */
+/* Scrolled down: the header compacts, so tighten the space around it too. */
+.listings.compact {
+  padding-top: 20px;
+}
+/* The header bar (search, results line) stays put; side padding lives here so the scrollbar hugs the edge. */
 .listings > :not(.cardsScroll) {
   margin-inline: clamp(24px, 4vw, 70px);
 }
@@ -42,7 +47,8 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin: 38px 0 14px;
+  gap: 16px;
+  margin: 30px 0 14px;
   padding-bottom: 12px;
   border-bottom: 1px solid #28272f;
   font-size: 8px;
@@ -50,6 +56,16 @@
   letter-spacing: 0.14em;
   border-bottom-color: var(--line);
   color: var(--muted-dim);
+  transition: margin-top 0.28s ease;
+}
+.compact .resultsLine {
+  margin-top: 0;
+}
+/* Search box and sort button sit together on the right of the results line. */
+.resultsTools {
+  display: flex;
+  align-items: center;
+  gap: 18px;
 }
 .resultsLine button {
   border: 0;
@@ -84,6 +100,14 @@
   gap: 13px;
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .listings,
+  .listings > *,
+  .resultsLine {
+    transition: none;
+  }
+}
+
 @media (max-width: 1000px) {
   .cardsGrid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -104,9 +128,42 @@
   .listings > :not(.cardsScroll) {
     margin-inline: 18px;
   }
+  /* The page scrolls on phones: pin the header and player count under the topbar. */
+  .listings > .headerBar {
+    position: sticky;
+    top: 64px;
+    z-index: 10;
+    margin-inline: 0;
+    padding: 0 18px;
+    background: var(--bg);
+    transition: padding-top 0.28s ease;
+  }
+  .compact > .headerBar {
+    padding-top: 10px;
+  }
+  .resultsLine {
+    margin-bottom: 0;
+  }
+  .listings.compact {
+    padding-top: 30px;
+  }
+  .compact .resultsLine {
+    margin-top: 0;
+  }
+  /* Phones: search gets its own full-width line above the count and sort. */
+  .resultsLine {
+    flex-wrap: wrap;
+  }
+  .resultsTools {
+    display: contents;
+  }
+  .resultsTools > label {
+    order: -1;
+    flex-basis: 100%;
+  }
   .cardsScroll {
     overflow: visible;
-    padding: 0 18px 60px;
+    padding: 14px 18px 60px;
   }
   .cardsGrid {
     grid-template-columns: 1fr;
