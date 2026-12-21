@@ -104,7 +104,7 @@ export function PlayerListingForm({ player, profile, saveProfile }: PlayerListin
       if (profileChanged(profile, edits)) await saveProfile(edits, { type: "keep" });
       await createListing(listingInputFromForm(form));
       const state: DashboardLocationState = { published: true };
-      navigate(ROUTES.dashboard, { state });
+      navigate(ROUTES.home, { state });
     } catch (err) {
       const code = err instanceof ApiError ? err.code : "";
       const field = err instanceof ApiError && err.field ? FIELD_OF_API[err.field] : undefined;
@@ -306,7 +306,7 @@ export function PlayerListingForm({ player, profile, saveProfile }: PlayerListin
           <Button type="submit" className={styles.primaryAction} disabled={pending}>
             {pending ? t("newListing.publishing") : t("newListing.publish")}
           </Button>
-          <Button variant="secondary" onClick={() => navigate(ROUTES.dashboard)}>
+          <Button variant="secondary" onClick={() => navigate(ROUTES.home)}>
             {t("newListing.cancel")}
           </Button>
         </div>

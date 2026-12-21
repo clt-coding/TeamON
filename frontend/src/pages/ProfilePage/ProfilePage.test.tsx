@@ -12,7 +12,7 @@ function renderAt(path: string, { signedIn = false } = {}) {
   renderWithProviders(
     <Routes>
       <Route path="/profile/:username" element={<ProfilePage />} />
-      <Route path="/dashboard" element={<p>Dashboard route</p>} />
+      <Route path="/" element={<p>Dashboard route</p>} />
       <Route path="/auth" element={<p>Auth route</p>} />
     </Routes>,
     { initialEntries: [path], restoreSession: signedIn },

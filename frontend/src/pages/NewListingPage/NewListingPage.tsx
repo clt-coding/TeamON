@@ -20,7 +20,7 @@ export function NewListingPage() {
 
   return (
     <main className={styles.page}>
-      <button type="button" className={styles.backButton} onClick={() => navigate(ROUTES.dashboard)}>
+      <button type="button" className={styles.backButton} onClick={() => navigate(ROUTES.home)}>
         {t("profile.back")}
       </button>
       <header className={styles.header}>

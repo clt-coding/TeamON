@@ -64,7 +64,7 @@ export function ProfilePage() {
       <button
         type="button"
         className={styles.backButton}
-        onClick={() => navigate(ROUTES.dashboard)}
+        onClick={() => navigate(ROUTES.home)}
       >
         {t("profile.back")}
       </button>

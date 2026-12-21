@@ -1,7 +1,9 @@
 export const ROUTES = {
   home: "/",
+  getStarted: "/get-started",
   auth: "/auth",
-  dashboard: "/dashboard",
+  /** Old dashboard path, redirects to home. */
+  legacyDashboard: "/dashboard",
   profile: "/profile/:username",
   myProfile: "/profile/me",
   newListing: "/listings/new",

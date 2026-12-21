@@ -10,7 +10,7 @@ export function NotFoundPage() {
       <span>404</span>
       <h1>{t("notFound.title")}</h1>
       <p>{t("notFound.message")}</p>
-      <Link to={ROUTES.dashboard}>{t("notFound.back")}</Link>
+      <Link to={ROUTES.home}>{t("notFound.back")}</Link>
     </main>
   );
 }

@@ -9,14 +9,14 @@ import { mockApi, testListing, testProfile } from "./test/session";
 const zoria = { ...testProfile, userId: "u2", username: "zoria" };
 
 /** Signed in, with one dashboard listing by zoria. */
-async function renderSignedInDashboard(language?: "EN") {
+async function renderSignedInDashboard(language?: "EN", path = "/") {
   mockApi({
     "GET /api/v1/listings": () =>
       jsonResponse(200, { listings: [{ ...testListing, author: zoria }], nextCursor: null }),
     "GET /api/v1/players/zoria": () => jsonResponse(200, { profile: zoria }),
   });
   renderWithProviders(<App />, {
-    initialEntries: ["/dashboard"],
+    initialEntries: [path],
     restoreSession: true,
     language,
   });
@@ -32,8 +32,18 @@ async function pickFromProfileMenu(item: RegExp | string) {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("App routing", () => {
+  it("sends a signed-out visitor from the main page to the landing page", () => {
+    renderWithProviders(<App />, { initialEntries: ["/"] });
+    expect(screen.getByRole("button", { name: /Rozpocznij/ })).toBeInTheDocument();
+  });
+
+  it("redirects the old /dashboard path to the main page", async () => {
+    await renderSignedInDashboard(undefined, "/dashboard");
+    expect(screen.getByRole("heading", { name: "Czego szukasz?" })).toBeInTheDocument();
+  });
+
   it("navigates from the landing page to the auth page on 'Rozpocznij'", async () => {
-    renderWithProviders(<App />);
+    renderWithProviders(<App />, { initialEntries: ["/get-started"] });
 
     await userEvent.click(screen.getByRole("button", { name: /Rozpocznij/ }));
 
@@ -43,7 +53,7 @@ describe("App routing", () => {
   });
 
   it("sends a signed-out visitor from the topbar to sign in", async () => {
-    renderWithProviders(<App />, { initialEntries: ["/dashboard"] });
+    renderWithProviders(<App />, { initialEntries: ["/does-not-exist"] });
     await userEvent.click(screen.getByRole("link", { name: "Zaloguj się" }));
     expect(screen.getByRole("heading", { name: "Dołącz do TeamON" })).toBeInTheDocument();
   });
@@ -55,7 +65,7 @@ describe("App routing", () => {
         <SignIn />
         <App />
       </>,
-      { initialEntries: ["/dashboard"] },
+      { initialEntries: ["/settings"] },
     );
     await pickFromProfileMenu("Profil");
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("kasia_top");
@@ -72,10 +82,11 @@ describe("App routing", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
-  it("returns to the landing page from the logo", async () => {
-    renderWithProviders(<App />, { initialEntries: ["/dashboard"] });
+  it("returns to the main page from the logo", async () => {
+    await renderSignedInDashboard();
+    await pickFromProfileMenu("Ustawienia");
     await userEvent.click(screen.getByRole("link", { name: "TeamON — strona główna" }));
-    expect(screen.getByRole("button", { name: /Rozpocznij/ })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Czego szukasz?" })).toBeInTheDocument();
   });
 
   it("shows 404 for unknown URLs", () => {

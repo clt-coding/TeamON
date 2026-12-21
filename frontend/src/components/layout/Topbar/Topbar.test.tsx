@@ -24,6 +24,7 @@ function renderSignedIn(language?: "EN") {
       <Topbar />
       <Routes>
         <Route path="/" element={<p>Home route</p>} />
+        <Route path="/get-started" element={<p>Landing route</p>} />
         <Route path="/profile/me" element={<p>My profile route</p>} />
         <Route path="/settings" element={<p>Settings route</p>} />
       </Routes>
@@ -163,12 +164,12 @@ describe("Topbar", () => {
     expect(screen.getByText("Settings route")).toBeInTheDocument();
   });
 
-  it("signs out from the menu and goes home", async () => {
+  it("signs out from the menu and goes to the landing page", async () => {
     const fetch = renderSignedIn();
     await openMenu();
     await userEvent.click(screen.getByRole("menuitem", { name: "Wyloguj" }));
     expect(await screen.findByRole("link", { name: "Zaloguj się" })).toBeInTheDocument();
-    expect(screen.getByText("Home route")).toBeInTheDocument();
+    expect(screen.getByText("Landing route")).toBeInTheDocument();
     expect(
       fetch.mock.calls.some(([url]) => String(url).endsWith("/api/v1/auth/logout")),
     ).toBe(true);
