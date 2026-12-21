@@ -4,6 +4,7 @@ import { SearchSelect } from "../../ui/SearchSelect";
 import { countActiveFilters, DEFAULT_FILTERS, type Filters } from "../../../data/filters";
 import { GAME_MODES } from "../../../data/gameModes";
 import { POSITIONS } from "../../../data/positions";
+import { spokenLanguageOptions } from "../../../data/spokenLanguages";
 import type { VoiceChatFilter } from "../../../data/voiceChat";
 import { useTranslation } from "../../../i18n";
 import { cx } from "../../../utils/cx";
@@ -37,7 +38,7 @@ export function Sidebar({
   filters,
   onFiltersChange,
 }: SidebarProps) {
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
   const activeCount = countActiveFilters(filters);
   const update = (changes: Partial<Filters>) => onFiltersChange({ ...filters, ...changes });
   // Clicking the active option again turns the filter off.
@@ -162,14 +163,10 @@ export function Sidebar({
               <SearchSelect
                 id="language-filter"
                 compact
-                searchable={false}
                 labelledBy="language-filter-label"
-                options={[
-                  { value: "", label: t("sidebar.anyLanguage") },
-                  { value: "PL", label: t("sidebar.polish") },
-                  { value: "EN", label: t("sidebar.english") },
-                  { value: "DE", label: t("sidebar.german") },
-                ]}
+                options={[{ value: "", label: t("sidebar.anyLanguage") }, ...spokenLanguageOptions(language)]}
+                searchLabel={t("auth.searchLanguage")}
+                noResults={t("auth.noResults")}
                 value={filters.language}
                 onChange={(language) => update({ language })}
                 placeholder={t("sidebar.anyLanguage")}

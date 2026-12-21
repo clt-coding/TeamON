@@ -41,9 +41,22 @@ interface MultipleProps extends BaseProps {
   onChange: (value: string[]) => void;
   /** Trigger text when more than 3 are picked, e.g. "Wybrano: 5". */
   countLabel: (count: number) => string;
+  /** Most options that can be picked; picking one more is blocked and shows `maxMessage`. */
+  max?: number;
+  /** Shown in the panel when a pick over `max` is blocked. */
+  maxMessage?: string;
 }
 
 export type SearchSelectProps = SingleProps | MultipleProps;
+
+/** Lowercases and strips accents, so "wegierski" matches "Węgierski" and "francais" matches "Français". */
+function foldForSearch(text: string): string {
+  return text
+    .normalize("NFD")
+    .replace(/\p{Diacritic}/gu, "")
+    .toLowerCase()
+    .replace(/ł/g, "l");
+}
 
 /** Moves focus between the options with the arrow, Home and End keys. */
 function moveFocus(event: ReactKeyboardEvent<HTMLElement>) {
@@ -79,6 +92,8 @@ export function SearchSelect(props: SearchSelectProps) {
   } = props;
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
+  // Set when a pick over `max` was blocked; cleared once there is room again or the panel closes.
+  const [overLimit, setOverLimit] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const listRef = useRef<HTMLUListElement>(null);
@@ -93,6 +108,7 @@ export function SearchSelect(props: SearchSelectProps) {
   function close(focusTrigger = false) {
     setOpen(false);
     setQuery("");
+    setOverLimit(false);
     if (focusTrigger) triggerRef.current?.focus();
   }
 
@@ -129,8 +145,8 @@ export function SearchSelect(props: SearchSelectProps) {
     (list?.querySelector<HTMLElement>("[aria-pressed=true]") ?? list?.querySelector<HTMLElement>("button, input"))?.focus();
   }, [open, searchable]);
 
-  const needle = query.trim().toLowerCase();
-  const matches = options.filter((option) => option.label.toLowerCase().includes(needle));
+  const needle = foldForSearch(query.trim());
+  const matches = options.filter((option) => foldForSearch(option.label).includes(needle));
   // In multiple mode, picked options come first (sort is stable).
   const visible = props.multiple
     ? [...matches].sort((a, b) => Number(selected.includes(b.value)) - Number(selected.includes(a.value)))
@@ -138,9 +154,14 @@ export function SearchSelect(props: SearchSelectProps) {
 
   function pick(value: string) {
     if (props.multiple) {
-      props.onChange(
-        props.value.includes(value) ? props.value.filter((item) => item !== value) : [...props.value, value],
-      );
+      if (props.value.includes(value)) {
+        setOverLimit(false);
+        props.onChange(props.value.filter((item) => item !== value));
+      } else if (props.max !== undefined && props.value.length >= props.max) {
+        setOverLimit(true);
+      } else {
+        props.onChange([...props.value, value]);
+      }
     } else {
       props.onChange(value);
       close(true);
@@ -193,6 +214,12 @@ export function SearchSelect(props: SearchSelectProps) {
                 aria-label={searchLabel}
               />
             </label>
+          )}
+
+          {props.multiple && overLimit && props.maxMessage && (
+            <p className={styles.limit} role="alert">
+              {props.maxMessage}
+            </p>
           )}
 
           {visible.length === 0 ? (

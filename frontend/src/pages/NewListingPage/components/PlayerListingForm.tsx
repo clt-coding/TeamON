@@ -6,9 +6,9 @@ import { Button } from "../../../components/ui/Button";
 import { describedBy, Field } from "../../../components/ui/Field";
 import { SearchSelect } from "../../../components/ui/SearchSelect";
 import { GAME_MODES } from "../../../data/gameModes";
-import { languageName, SPOKEN_LANGUAGES } from "../../../data/spokenLanguages";
+import { spokenLanguageOptions } from "../../../data/spokenLanguages";
 import { countryName, useTranslation, type TranslationKey } from "../../../i18n";
-import { ApiError, createListing, type PlayerProfile } from "../../../lib/api";
+import { ApiError, createListing, PROFILE_LIMITS, type PlayerProfile } from "../../../lib/api";
 import type { AvatarChange, ProfileEdits } from "../../../lib/profile";
 import { ROUTES } from "../../../routes";
 import type { GameMode, Player } from "../../../types";
@@ -115,8 +115,7 @@ export function PlayerListingForm({ player, profile, saveProfile }: PlayerListin
   }
 
   const error = (field: keyof NewListingForm) => (errors[field] ? t(errors[field]) : undefined);
-  const byName = (a: { label: string }, b: { label: string }) => a.label.localeCompare(b.label, language);
-  const languageOptions = SPOKEN_LANGUAGES.map((code) => ({ value: code, label: languageName(code, language) })).sort(byName);
+  const languageOptions = spokenLanguageOptions(language);
   const titleCount = t("newListing.charCount", { count: [...form.title].length, max: TITLE_LIMITS.max });
   const descriptionCount = t("newListing.charCount", { count: [...form.description].length, max: MAX_DESCRIPTION_LENGTH });
   const championsHint = t("newListing.championsHint", { max: MAX_CHAMPIONS });
@@ -213,6 +212,8 @@ export function PlayerListingForm({ player, profile, saveProfile }: PlayerListin
                 id="listing-languages"
                 multiple
                 options={languageOptions}
+                max={PROFILE_LIMITS.languages}
+                maxMessage={t("profile.editModal.error.languagesTooMany")}
                 value={form.languages}
                 onChange={(value) => update("languages", value)}
                 placeholder={t("profile.editModal.languagesPlaceholder")}

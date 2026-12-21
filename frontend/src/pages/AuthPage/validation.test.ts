@@ -60,6 +60,12 @@ describe("validateProfile", () => {
     });
   });
 
+  it("allows at most 10 spoken languages", () => {
+    const eleven = ["PL", "EN", "DE", "FR", "ES", "IT", "PT", "NL", "CS", "SK", "UK"];
+    expect(validateProfile({ ...valid, languages: eleven.slice(0, 10) }).languages).toBeUndefined();
+    expect(validateProfile({ ...valid, languages: eleven }).languages).toBe("profile.editModal.error.languagesTooMany");
+  });
+
   it("checks the username like the backend: 3-32 of letters, digits, _ . -", () => {
     expect(validateProfile({ ...valid, username: "ab" }).username).toBe("auth.error.usernameFormat");
     expect(validateProfile({ ...valid, username: "a".repeat(33) }).username).toBe("auth.error.usernameFormat");

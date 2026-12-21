@@ -127,6 +127,14 @@
   accent-color: var(--purple-light);
 }
 
+.limit {
+  margin: 0;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--line);
+  color: var(--danger);
+  font-size: 12px;
+}
+
 .none {
   margin: 0;
   padding: 12px;
