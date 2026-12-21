@@ -1,10 +1,10 @@
 import { PROFILE_LIMITS } from "../../../lib/api";
 import { useState, type FormEvent } from "react";
 import { useAuth } from "../../../context/AuthContext";
-import { COUNTRY_CODES } from "../../../data/countries";
+import { countryOptions as buildCountryOptions } from "../../../data/countries";
 import { SearchSelect } from "../../../components/ui/SearchSelect";
 import { spokenLanguageOptions } from "../../../data/spokenLanguages";
-import { countryName, useTranslation, type TranslationKey } from "../../../i18n";
+import { useTranslation, type TranslationKey } from "../../../i18n";
 import { apiErrorCode, authErrorKey } from "../authErrors";
 import { validateProfile, type FormErrors, type ProfileFormData } from "../validation";
 import styles from "../AuthPage.module.css";
@@ -42,8 +42,7 @@ export function ProfileStep({ onDone }: { onDone: () => void }) {
     setErrors((prev) => ({ ...prev, [field]: undefined }));
   }
 
-  const byName = (a: { label: string }, b: { label: string }) => a.label.localeCompare(b.label, language);
-  const countryOptions = COUNTRY_CODES.map((code) => ({ value: code, label: countryName(code, language) })).sort(byName);
+  const countryOptions = buildCountryOptions(language);
   const languageOptions = spokenLanguageOptions(language);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
