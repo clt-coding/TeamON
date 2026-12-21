@@ -81,7 +81,7 @@ describe("NewListingPage", () => {
     expect(screen.getByRole("button", { name: "Top", pressed: true })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Mid", pressed: true })).toBeInTheDocument();
     expect(screen.getByLabelText("Lata gry")).toHaveValue(3);
-    expect(screen.getByLabelText("Dywizja")).toHaveValue("2");
+    expect(screen.getByLabelText("Dywizja")).toHaveTextContent("II");
     // Username, age and country come from the profile, read-only, next to the card preview.
     const preview = within(screen.getByRole("complementary", { name: "Podgląd" }));
     expect(preview.getAllByText("kasia_top").length).toBeGreaterThan(0);

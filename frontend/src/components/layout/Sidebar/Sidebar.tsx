@@ -1,5 +1,6 @@
 import { Icon } from "../../ui/Icon";
 import { RoleIcon } from "../../ui/RoleIcon";
+import { SearchSelect } from "../../ui/SearchSelect";
 import { countActiveFilters, DEFAULT_FILTERS, type Filters } from "../../../data/filters";
 import { GAME_MODES } from "../../../data/gameModes";
 import { POSITIONS } from "../../../data/positions";
@@ -157,17 +158,22 @@ export function Sidebar({
               />
             </div>
             <div className={styles.filterGroup}>
-              <label htmlFor="language-filter">{t("sidebar.language")}</label>
-              <select
+              <label id="language-filter-label">{t("sidebar.language")}</label>
+              <SearchSelect
                 id="language-filter"
+                compact
+                searchable={false}
+                labelledBy="language-filter-label"
+                options={[
+                  { value: "", label: t("sidebar.anyLanguage") },
+                  { value: "PL", label: t("sidebar.polish") },
+                  { value: "EN", label: t("sidebar.english") },
+                  { value: "DE", label: t("sidebar.german") },
+                ]}
                 value={filters.language}
-                onChange={(event) => update({ language: event.target.value })}
-              >
-                <option value="">{t("sidebar.anyLanguage")}</option>
-                <option value="PL">{t("sidebar.polish")}</option>
-                <option value="EN">{t("sidebar.english")}</option>
-                <option value="DE">{t("sidebar.german")}</option>
-              </select>
+                onChange={(language) => update({ language })}
+                placeholder={t("sidebar.anyLanguage")}
+              />
             </div>
             <div className={cx(styles.filterGroup, styles.voiceFilter)}>
               <label>VOICE CHAT</label>

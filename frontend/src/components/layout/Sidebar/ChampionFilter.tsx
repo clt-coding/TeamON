@@ -10,10 +10,12 @@ export interface ChampionFilterProps {
   labelId: string;
   value: string[];
   onChange: (champions: string[]) => void;
+  /** "form": the bigger look of the form fields (default: the sidebar look). */
+  variant?: "sidebar" | "form";
 }
 
 /** Dropdown with a search box and a checkbox per champion. */
-export function ChampionFilter({ labelId, value, onChange }: ChampionFilterProps) {
+export function ChampionFilter({ labelId, value, onChange, variant = "sidebar" }: ChampionFilterProps) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -46,7 +48,7 @@ export function ChampionFilter({ labelId, value, onChange }: ChampionFilterProps
     onChange(value.includes(name) ? value.filter((item) => item !== name) : [...value, name]);
 
   return (
-    <div className={styles.root} ref={rootRef}>
+    <div className={cx(styles.root, variant === "form" && styles.form)} ref={rootRef}>
       <button
         type="button"
         className={cx(styles.trigger, open && styles.open)}

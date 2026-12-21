@@ -40,7 +40,7 @@ describe("EditProfileModal", () => {
     expect(screen.getByRole("button", { name: "Support" })).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByRole("button", { name: "Top" })).toHaveAttribute("aria-pressed", "false");
     expect(screen.getByLabelText("Ranga")).toHaveTextContent("Diamond");
-    expect(screen.getByLabelText("Dywizja")).toHaveValue("4");
+    expect(screen.getByLabelText("Dywizja")).toHaveTextContent("IV");
     expect(screen.getByRole("radio", { name: "Tak" })).toBeChecked();
   });
 
@@ -135,6 +135,16 @@ describe("EditProfileModal", () => {
     expect(screen.getByRole("option", { name: "Diamond" })).toHaveAttribute("aria-selected", "true");
   });
 
+  it("moves focus into the rank list on open and through it with the arrow keys", async () => {
+    renderModal();
+    await userEvent.click(screen.getByLabelText("Ranga"));
+    expect(screen.getByRole("option", { name: "Diamond" })).toHaveFocus();
+    await userEvent.keyboard("{ArrowUp}");
+    expect(screen.getByRole("option", { name: "Emerald" })).toHaveFocus();
+    await userEvent.keyboard("{Enter}");
+    expect(screen.getByLabelText("Ranga")).toHaveTextContent("Emerald");
+  });
+
   it("shows errors and doesn't save invalid input", async () => {
     const { onSave } = renderModal();
     await userEvent.clear(screen.getByLabelText("Wiek"));
@@ -156,9 +166,12 @@ describe("EditProfileModal", () => {
 
   it("requires a division below Master", async () => {
     const { onSave } = renderModal();
+    // Master has no divisions, so going back to Gold leaves the division empty.
+    await userEvent.click(screen.getByLabelText("Ranga"));
+    await userEvent.click(screen.getByRole("option", { name: "Master" }));
     await userEvent.click(screen.getByLabelText("Ranga"));
     await userEvent.click(screen.getByRole("option", { name: "Gold" }));
-    await userEvent.selectOptions(screen.getByLabelText("Dywizja"), "");
+    expect(screen.getByLabelText("Dywizja")).toHaveTextContent("Wybierz dywizję");
     await save();
     expect(screen.getByRole("alert")).toHaveTextContent("Wybierz dywizję");
     expect(onSave).not.toHaveBeenCalled();

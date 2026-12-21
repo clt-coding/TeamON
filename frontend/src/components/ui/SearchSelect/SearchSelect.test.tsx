@@ -116,4 +116,25 @@ describe("SearchSelect", () => {
     expect(screen.queryByLabelText("Szukaj")).not.toBeInTheDocument();
     expect(screen.getByLabelText("Kraje")).toHaveFocus();
   });
+
+  it("without search: focuses the picked option and moves with the arrow keys", async () => {
+    function NoSearch() {
+      const [value, setValue] = useState("DE");
+      return (
+        <>
+          <label htmlFor="pick">Kraj</label>
+          <SearchSelect id="pick" searchable={false} {...common} value={value} onChange={setValue} />
+        </>
+      );
+    }
+    render(<NoSearch />);
+    await userEvent.click(screen.getByLabelText("Kraj"));
+    expect(screen.queryByLabelText("Szukaj")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Niemcy" })).toHaveFocus();
+    await userEvent.keyboard("{ArrowDown}");
+    expect(screen.getByRole("button", { name: "Francja" })).toHaveFocus();
+    await userEvent.keyboard("{Enter}");
+    expect(screen.getByLabelText("Kraj")).toHaveTextContent("Francja");
+    expect(screen.getByLabelText("Kraj")).toHaveFocus();
+  });
 });
