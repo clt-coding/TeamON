@@ -66,6 +66,33 @@ describe("SearchSelect", () => {
     expect(screen.getByText("Brak wyników")).toBeInTheDocument();
   });
 
+  it("ignores accents and case when searching", async () => {
+    const u = userEvent.setup();
+    render(
+      <SearchSelect
+        id="pick"
+        options={[
+          { value: "HU", label: "Węgierski" },
+          { value: "FR", label: "Français" },
+          { value: "DE", label: "Niemiecki" },
+        ]}
+        placeholder="Wybierz"
+        searchLabel="Szukaj"
+        value=""
+        onChange={() => {}}
+      />,
+    );
+
+    await u.click(screen.getByRole("button", { name: "Wybierz" }));
+    await u.keyboard("WEGIER");
+    expect(screen.getByRole("button", { name: "Węgierski" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Niemiecki" })).not.toBeInTheDocument();
+
+    await u.clear(screen.getByLabelText("Szukaj"));
+    await u.keyboard("francais");
+    expect(screen.getByRole("button", { name: "Français" })).toBeInTheDocument();
+  });
+
   it("single: picks one option, closes and returns focus", async () => {
     const u = userEvent.setup();
     render(<Single />);
@@ -104,6 +131,40 @@ describe("SearchSelect", () => {
 
     await u.click(screen.getByRole("checkbox", { name: "Polska" }));
     expect(screen.getByRole("checkbox", { name: "Polska" })).not.toBeChecked();
+  });
+
+  it("multiple: blocks a pick over the limit and says so at once", async () => {
+    function Limited() {
+      const [value, setValue] = useState<string[]>(["PL", "DE"]);
+      return (
+        <>
+          <label htmlFor="pick">Kraje</label>
+          <SearchSelect
+            id="pick"
+            multiple
+            {...common}
+            value={value}
+            onChange={setValue}
+            countLabel={(count) => `Wybrano: ${count}`}
+            max={2}
+            maxMessage="Możesz wybrać maksymalnie 2"
+          />
+        </>
+      );
+    }
+    const u = userEvent.setup();
+    render(<Limited />);
+    await u.click(screen.getByLabelText("Kraje"));
+
+    await u.click(screen.getByRole("checkbox", { name: "Francja" }));
+    expect(screen.getByRole("checkbox", { name: "Francja" })).not.toBeChecked();
+    expect(screen.getByRole("alert")).toHaveTextContent("Możesz wybrać maksymalnie 2");
+
+    // Unticking one makes room: the message goes and the next pick works.
+    await u.click(screen.getByRole("checkbox", { name: "Polska" }));
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    await u.click(screen.getByRole("checkbox", { name: "Francja" }));
+    expect(screen.getByRole("checkbox", { name: "Francja" })).toBeChecked();
   });
 
   it("closes on Escape", async () => {

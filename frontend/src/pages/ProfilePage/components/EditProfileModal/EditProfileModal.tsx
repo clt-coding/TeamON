@@ -3,10 +3,10 @@ import { Button } from "../../../../components/ui/Button";
 import { describedBy, Field } from "../../../../components/ui/Field";
 import { Icon } from "../../../../components/ui/Icon";
 import { SearchSelect } from "../../../../components/ui/SearchSelect";
-import { COUNTRY_CODES } from "../../../../data/countries";
-import { languageName, SPOKEN_LANGUAGES } from "../../../../data/spokenLanguages";
-import { countryName, useTranslation, type TranslationKey } from "../../../../i18n";
-import { ApiError, AVATAR_LIMITS } from "../../../../lib/api";
+import { countryOptions as buildCountryOptions } from "../../../../data/countries";
+import { spokenLanguageOptions } from "../../../../data/spokenLanguages";
+import { useTranslation, type TranslationKey } from "../../../../i18n";
+import { ApiError, AVATAR_LIMITS, PROFILE_LIMITS } from "../../../../lib/api";
 import { PLACEHOLDER_AVATAR, type AvatarChange, type ProfileEdits } from "../../../../lib/profile";
 import type { Player } from "../../../../types";
 import { editsFromForm, formFromPlayer } from "./form";
@@ -124,9 +124,8 @@ export function EditProfileModal({ player, onSave, onCancel }: EditProfileModalP
   }
 
   const error = (field: keyof EditProfileForm) => (errors[field] ? t(errors[field]) : undefined);
-  const byName = (a: { label: string }, b: { label: string }) => a.label.localeCompare(b.label, language);
-  const languageOptions = SPOKEN_LANGUAGES.map((code) => ({ value: code, label: languageName(code, language) })).sort(byName);
-  const countryOptions = COUNTRY_CODES.map((code) => ({ value: code, label: countryName(code, language) })).sort(byName);
+  const languageOptions = spokenLanguageOptions(language);
+  const countryOptions = buildCountryOptions(language);
   const bioLength = [...form.bio].length;
   const hasPhoto = preview !== PLACEHOLDER_AVATAR;
 
@@ -220,6 +219,8 @@ export function EditProfileModal({ player, onSave, onCancel }: EditProfileModalP
                   id="edit-languages"
                   multiple
                   options={languageOptions}
+                  max={PROFILE_LIMITS.languages}
+                  maxMessage={t("profile.editModal.error.languagesTooMany")}
                   value={form.languages}
                   onChange={(value) => update("languages", value)}
                   placeholder={t("profile.editModal.languagesPlaceholder")}

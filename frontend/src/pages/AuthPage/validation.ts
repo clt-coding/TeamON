@@ -2,6 +2,7 @@
 // Validators return translation keys; the page translates them.
 // Username, password and Discord rules match the backend / database.
 import type { TranslationKey } from "../../i18n";
+import { PROFILE_LIMITS } from "../../lib/api";
 
 export type ProfileFormData = {
   username: string;
@@ -58,6 +59,7 @@ export function validateProfile(data: ProfileFormData): FormErrors<ProfileFormDa
   if (!data.country) errors.country = "auth.error.countryRequired";
 
   if (data.languages.length === 0) errors.languages = "auth.error.languagesRequired";
+  else if (data.languages.length > PROFILE_LIMITS.languages) errors.languages = "profile.editModal.error.languagesTooMany";
 
   return errors;
 }
