@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { Sidebar, type SearchType } from "../../components/layout/Sidebar";
 import { ListingDetailModal } from "../../components/player/ListingDetailModal";
@@ -12,7 +12,9 @@ import { useListingPlayers } from "../../lib/listings";
 import type { Player } from "../../types";
 import { EmptyState } from "./components/EmptyState";
 import { ListingsHeader } from "./components/ListingsHeader";
+import { SearchBox } from "./components/SearchBox";
 import { sortPlayers, useFilteredPlayers, type SortOrder } from "./useFilteredPlayers";
+import { useScrollCollapse } from "./useScrollCollapse";
 import { cx } from "../../utils/cx";
 import styles from "./DashboardPage.module.css";
 
@@ -36,6 +38,8 @@ export function DashboardPage() {
   const [sortOrder, setSortOrder] = useState<SortOrder>("newest");
   const [search, setSearch] = useState("");
   const [selected, setSelected] = useState<Player | null>(null);
+  const cardsScrollRef = useRef<HTMLDivElement>(null);
+  const compactHeader = useScrollCollapse(cardsScrollRef);
 
   const players = useListingPlayers(
     (signal) => listListings({ type: "DUO", limit: 50 }, signal),
@@ -62,43 +66,48 @@ export function DashboardPage() {
         filters={filters}
         onFiltersChange={setFilters}
       />
-      <main className={styles.listings}>
-        <ListingsHeader search={search} onSearchChange={setSearch} />
-        {published && (
-          <div className={styles.flash} role="status">
-            <span>{t("newListing.published")}</span>
-            <button
-              type="button"
-              aria-label={t("newListing.dismiss")}
-              onClick={() => {
-                setPublished(false);
-                // Forget it, so a reload doesn't show it again.
-                navigate(".", { replace: true, state: null });
-              }}
-            >
-              <Icon name="close" size={14} />
-            </button>
+      <main className={cx(styles.listings, compactHeader && styles.compact)}>
+        <div className={styles.headerBar}>
+          <ListingsHeader compact={compactHeader} />
+          {published && (
+            <div className={styles.flash} role="status">
+              <span>{t("newListing.published")}</span>
+              <button
+                type="button"
+                aria-label={t("newListing.dismiss")}
+                onClick={() => {
+                  setPublished(false);
+                  // Forget it, so a reload doesn't show it again.
+                  navigate(".", { replace: true, state: null });
+                }}
+              >
+                <Icon name="close" size={14} />
+              </button>
+            </div>
+          )}
+          <div className={styles.resultsLine}>
+            <span>
+              {t(isTournament ? "dashboard.availableTournaments" : "dashboard.availablePlayers", {
+                count: filteredPlayers.length,
+              })}
+            </span>
+            <div className={styles.resultsTools}>
+              <SearchBox search={search} onSearchChange={setSearch} />
+              <button
+                type="button"
+                className={cx(sortOrder === "oldest" && styles.ascending)}
+                aria-label={t("dashboard.sortLabel", {
+                  order: t(sortOrder === "newest" ? "dashboard.newest" : "dashboard.oldest"),
+                })}
+                onClick={() => setSortOrder(sortOrder === "newest" ? "oldest" : "newest")}
+              >
+                {t(sortOrder === "newest" ? "dashboard.newest" : "dashboard.oldest")}{" "}
+                <Icon name="chevron" size={14} />
+              </button>
+            </div>
           </div>
-        )}
-        <div className={styles.resultsLine}>
-          <span>
-            {t(isTournament ? "dashboard.availableTournaments" : "dashboard.availablePlayers", {
-              count: filteredPlayers.length,
-            })}
-          </span>
-          <button
-            type="button"
-            className={cx(sortOrder === "oldest" && styles.ascending)}
-            aria-label={t("dashboard.sortLabel", {
-              order: t(sortOrder === "newest" ? "dashboard.newest" : "dashboard.oldest"),
-            })}
-            onClick={() => setSortOrder(sortOrder === "newest" ? "oldest" : "newest")}
-          >
-            {t(sortOrder === "newest" ? "dashboard.newest" : "dashboard.oldest")}{" "}
-            <Icon name="chevron" size={14} />
-          </button>
         </div>
-        <div className={styles.cardsScroll}>
+        <div ref={cardsScrollRef} className={styles.cardsScroll}>
           {sortedPlayers.length ? (
             <div className={styles.cardsGrid}>
               {sortedPlayers.map((player) => (

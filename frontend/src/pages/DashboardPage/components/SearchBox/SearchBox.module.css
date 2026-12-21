@@ -1,0 +1,28 @@
+.searchBox {
+  width: min(310px, 30vw);
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 8px 14px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  background: var(--surface);
+  color: var(--muted-dim);
+  font-size: 11px;
+  font-weight: 400;
+  letter-spacing: normal;
+}
+.searchBox input {
+  width: 100%;
+  color: var(--white);
+  border: 0;
+  outline: 0;
+  background: transparent;
+  font-size: 11px;
+}
+
+@media (max-width: 740px) {
+  .searchBox {
+    width: 100%;
+  }
+}

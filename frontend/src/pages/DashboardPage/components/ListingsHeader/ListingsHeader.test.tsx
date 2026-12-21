@@ -1,21 +1,17 @@
-import { fireEvent, screen } from "@testing-library/react";
+import { screen } from "@testing-library/react";
 import { ListingsHeader } from "./ListingsHeader";
 import { renderWithProviders } from "../../../../test/renderWithProviders";
 
 describe("ListingsHeader", () => {
-  it("shows the title and current search", () => {
-    renderWithProviders(<ListingsHeader search="nyx" onSearchChange={() => {}} />);
+  it("shows the title", () => {
+    renderWithProviders(<ListingsHeader />);
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(
       "Znajdź swój team.",
     );
-    expect(screen.getByRole("textbox", { name: "Szukaj gracza" })).toHaveValue("nyx");
   });
 
-  it("reports search changes", () => {
-    const onSearchChange = vi.fn();
-    renderWithProviders(<ListingsHeader search="" onSearchChange={onSearchChange} />);
-    fireEvent.change(screen.getByRole("textbox"), { target: { value: "mid" } });
-    expect(onSearchChange).toHaveBeenCalledWith("mid");
+  it("marks itself compact so the title folds away", () => {
+    const { container } = renderWithProviders(<ListingsHeader compact />);
+    expect(container.firstChild).toHaveAttribute("data-compact", "true");
   });
-
 });
