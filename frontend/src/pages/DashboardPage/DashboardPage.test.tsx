@@ -1,5 +1,6 @@
 import { fireEvent, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { Route, Routes } from "react-router";
 import type { Listing } from "../../lib/api";
 import { renderWithProviders } from "../../test/renderWithProviders";
 import { jsonResponse } from "../../lib/api/testUtils";
@@ -64,7 +65,7 @@ async function renderDashboard(
   });
   renderWithProviders(<DashboardPage />, {
     restoreSession: true,
-    initialEntries: [state ? { pathname: "/dashboard", state } : "/dashboard"],
+    initialEntries: [state ? { pathname: "/", state } : "/"],
   });
   if (shown.length) await screen.findByText(shown[0].title);
   return fetch;
@@ -101,10 +102,14 @@ describe("DashboardPage", () => {
     expect(await screen.findByRole("img", { name: label })).toBeInTheDocument();
   });
 
-  it("shows no listings while signed out", () => {
-    renderWithProviders(<DashboardPage />);
-    expect(screen.queryAllByRole("heading", { level: 3 })).toHaveLength(0);
-    expect(screen.getByText("0 DOSTĘPNYCH GRACZY")).toBeInTheDocument();
+  it("sends a signed-out visitor to the landing page", () => {
+    renderWithProviders(
+      <Routes>
+        <Route path="/" element={<DashboardPage />} />
+        <Route path="/get-started" element={<p>Landing route</p>} />
+      </Routes>,
+    );
+    expect(screen.getByText("Landing route")).toBeInTheDocument();
   });
 
   it("filters by position", async () => {

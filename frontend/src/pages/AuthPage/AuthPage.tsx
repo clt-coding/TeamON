@@ -29,7 +29,7 @@ export function AuthPage() {
   const [step, setStep] = useState<Step>("email");
   const [email, setEmail] = useState("");
 
-  if (user?.registrationComplete) return <Navigate to={ROUTES.dashboard} replace />;
+  if (user?.registrationComplete) return <Navigate to={ROUTES.home} replace />;
 
   const showProfile = user !== null;
   const [title, accent, lead] = HEADINGS[showProfile ? "profile" : "start"];
@@ -42,7 +42,7 @@ export function AuthPage() {
       <div className={styles.backgroundOrb} />
 
       <div className={styles.container}>
-        <Link to={ROUTES.home} className={styles.backLink}>
+        <Link to={ROUTES.getStarted} className={styles.backLink}>
           {t("auth.back")}
         </Link>
 
@@ -55,7 +55,7 @@ export function AuthPage() {
         </header>
 
         {showProfile ? (
-          <ProfileStep onDone={() => navigate(ROUTES.dashboard)} />
+          <ProfileStep onDone={() => navigate(ROUTES.home)} />
         ) : step === "code" ? (
           <CodeStep email={email} onVerified={handleSignedIn} onChangeEmail={() => setStep("email")} />
         ) : step === "password" ? (

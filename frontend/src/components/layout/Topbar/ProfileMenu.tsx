@@ -114,7 +114,7 @@ export function ProfileMenu({ username, image }: { username: string; image: stri
   async function handleSignOut() {
     close();
     await signOut();
-    navigate(ROUTES.home);
+    navigate(ROUTES.getStarted);
   }
 
   function handleMenuKeyDown(event: KeyboardEvent<HTMLDivElement>) {

@@ -50,7 +50,7 @@ function setup(options: Parameters<typeof userEvent.setup>[0] = {}) {
   renderWithProviders(
     <Routes>
       <Route path={ROUTES.auth} element={<AuthPage />} />
-      <Route path={ROUTES.dashboard} element={<h1>Dashboard reached</h1>} />
+      <Route path={ROUTES.home} element={<h1>Dashboard reached</h1>} />
     </Routes>,
     { initialEntries: [ROUTES.auth] },
   );

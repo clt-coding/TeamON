@@ -8,7 +8,7 @@ describe("NotFoundPage", () => {
     expect(screen.getByRole("heading", { name: "Nie znaleziono strony" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Wróć do ogłoszeń" })).toHaveAttribute(
       "href",
-      "/dashboard",
+      "/",
     );
   });
 

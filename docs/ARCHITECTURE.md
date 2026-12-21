@@ -41,8 +41,8 @@ frontend/src/
 
 | Path                 | Page          | What it shows                              |
 | -------------------- | ------------- | ------------------------------------------ |
-| `/`                  | LandingPage   | marketing / intro page                     |
-| `/dashboard`         | DashboardPage | player listings with filters and sorting   |
+| `/`                  | DashboardPage | player listings with filters and sorting   |
+| `/get-started`       | LandingPage   | marketing / intro page (logged-out `/`)    |
 | `/profile/:username` | ProfilePage   | a player's profile and their open listings |
 | `/profile/me`        | ProfilePage   | the logged-in user's own profile           |
 

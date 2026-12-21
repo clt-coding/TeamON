@@ -14,7 +14,7 @@ function renderPage({ signedIn = true, language }: { signedIn?: boolean; languag
   renderWithProviders(
     <Routes>
       <Route path="/listings/new" element={<NewListingPage />} />
-      <Route path="/dashboard" element={<DashboardPage />} />
+      <Route path="/" element={<DashboardPage />} />
       <Route path="/auth" element={<p>Auth route</p>} />
     </Routes>,
     { initialEntries: ["/listings/new"], restoreSession: signedIn, language },

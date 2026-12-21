@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from "react";
-import { useLocation, useNavigate } from "react-router";
+import { Navigate, useLocation, useNavigate } from "react-router";
 import { Sidebar, type SearchType } from "../../components/layout/Sidebar";
 import { ListingDetailModal } from "../../components/player/ListingDetailModal";
 import { PlayerCard } from "../../components/player/PlayerCard";
@@ -8,6 +8,7 @@ import { useAuth } from "../../context/AuthContext";
 import { DEFAULT_FILTERS, type Filters } from "../../data/filters";
 import { useTranslation } from "../../i18n";
 import { listListings } from "../../lib/api";
+import { ROUTES } from "../../routes";
 import { useListingPlayers } from "../../lib/listings";
 import type { Player } from "../../types";
 import { EmptyState } from "./components/EmptyState";
@@ -28,7 +29,7 @@ export function DashboardPage() {
   const { t } = useTranslation();
   const location = useLocation();
   const navigate = useNavigate();
-  const { user } = useAuth();
+  const { status, user } = useAuth();
   const [published, setPublished] = useState(
     () => (location.state as DashboardLocationState)?.published === true,
   );
@@ -55,6 +56,9 @@ export function DashboardPage() {
     () => sortPlayers(filteredPlayers, sortOrder),
     [filteredPlayers, sortOrder],
   );
+
+  // A logged-out visitor sees the landing page instead.
+  if (status === "signedOut") return <Navigate to={ROUTES.getStarted} replace />;
 
   return (
     <div className={styles.layout}>
