@@ -40,7 +40,9 @@ The first migration, `supabase/migrations/*_init_schema.sql`, creates:
 
 `*_player_presence.sql` adds the player's status to `users`: `last_seen_at` (the last heartbeat), `is_idle` and `presence_status` (the status they picked).
 
-RLS is enabled with no policies, so Supabase's public Data API can't touch the tables; only this API (connecting as the owner) can. `player_profiles.discord_tag` is private: return it only to the other side of an `ACCEPTED` application.
+`*_birth_date.sql` replaces the fixed `player_profiles.age` with `birth_date`. Existing profiles keep their age: their date is the day of the migration minus the age, so its day and month are approximate until the player corrects it.
+
+RLS is enabled with no policies, so Supabase's public Data API can't touch the tables; only this API (connecting as the owner) can. `player_profiles.discord_tag` is private: return it only to the other side of an `ACCEPTED` application. `player_profiles.birth_date` is private too: return it only to its owner, and to others the age calculated from it.
 
 ### Migrations
 
@@ -73,16 +75,16 @@ Never edit a migration that is already on `main`: it has been applied and won't 
 | POST   | `/api/v1/auth/email/start`    | –              | `{email, language?}` → sends a 6-digit code; `202`         |
 | POST   | `/api/v1/auth/email/verify`   | –              | `{email, code}` → signs in (creates the account if new)    |
 | POST   | `/api/v1/auth/login`          | –              | `{email, password}` → signs in with a password             |
-| POST   | `/api/v1/auth/register`       | access token   | `{username, password, passwordConfirm}` → finishes sign-up |
+| POST   | `/api/v1/auth/register`       | access token   | `{username, password, passwordConfirm, birthDate?}` → finishes sign-up |
 | POST   | `/api/v1/auth/refresh`        | refresh cookie | new access token + rotated refresh cookie                  |
 | POST   | `/api/v1/auth/logout`         | refresh cookie | ends the session, clears the cookie; `204`                 |
 | GET    | `/api/v1/me`                  | access token   | the signed-in user                                         |
 | DELETE | `/api/v1/me`                  | access token   | deletes the account and all its data; `204`; see below     |
 | POST   | `/api/v1/me/heartbeat`        | access token\* | `{idle}` → keeps the player online; see below              |
 | PUT    | `/api/v1/me/status`           | access token\* | `{status}` → saves the status the player picked            |
-| GET    | `/api/v1/me/profile`          | access token\* | the signed-in player's profile (with Discord); see below   |
+| GET    | `/api/v1/me/profile`          | access token\* | the signed-in player's profile (with Discord and birth date); see below |
 | PUT    | `/api/v1/me/profile`          | access token\* | saves the signed-in player's profile; see below            |
-| GET    | `/api/v1/players/{username}`  | access token\* | another player's public profile (without Discord)          |
+| GET    | `/api/v1/players/{username}`  | access token\* | another player's public profile (without Discord and birth date) |
 | PUT    | `/api/v1/me/avatar`           | access token\* | uploads an avatar with a crop (multipart); see below       |
 | DELETE | `/api/v1/me/avatar`           | access token\* | removes the avatar; `204`                                  |
 | GET    | `/api/v1/avatars/{id}`        | –              | an avatar image (JPEG), for `<img src>`                    |
@@ -108,6 +110,8 @@ Never edit a migration that is already on `main`: it has been applied and won't 
 1. `email/start` sends a code (valid 10 min). The response is the same whether or not the account exists.
 2. `email/verify` checks it (5 tries per code). A new email gets an account right away, with a verified email and no username. Response: `{accessToken, accessTokenExpiresAt, user}` plus the refresh token in an httpOnly cookie (`teamon_refresh`, path `/api/v1/auth`).
 3. If `user.registrationComplete` is `false`, show the registration form and send it to `auth/register` with `Authorization: Bearer <accessToken>`. It returns a new access token marked as registered. An unfinished sign-up is picked up again at the next sign-in.
+
+   The form may also send `birthDate` (`"YYYY-MM-DD"`, same rules as in the [profile](#profiles)). A wrong date or someone under 13 gets `400 invalid_field` with `field: "birthDate"`, and the sign-up isn't finished. A valid one starts the player's profile, so `GET /api/v1/me/profile` is then no longer `null`. The other profile fields are sent with `PUT /api/v1/me/profile` right after; it replaces every field, so send `birthDate` there again.
 4. Access tokens last 15 min (`JWT_ACCESS_TTL`); get a new one from `auth/refresh` (send cookies: `credentials: "include"`). Every request also checks in the database that the token's session is still there, so after a logout or an account deletion the access token stops working at once (`401 invalid_token`), not only when it expires.
 
 **Password sign-in** (`auth/login`) works once the registration form has set a password, and returns the same response and cookie as `email/verify`. An unknown email, an account without a password and a wrong password all return `401 invalid_credentials` and take the same time, so the endpoint doesn't reveal which emails have accounts. After 5 wrong passwords, password sign-in is locked for 15 minutes (`429 account_locked`); signing in with an email code still works and lifts the lock, so the UI can offer "sign in with a code instead".
@@ -179,12 +183,13 @@ All three endpoints need a finished registration (otherwise `403 {"code":"regist
     "createdAt": "2026-12-09T14:00:00Z",
     "updatedAt": "2026-12-09T14:00:00Z",
     "discord": "nyxie",
+    "birthDate": "2005-03-14",
     "presenceStatus": "ONLINE"
   }
 }
 ```
 
-Lists are always `[]`, never `null`. Optional fields (`discord`, `riotId`, `countryCode`, `rank`, `rankDivision`, `age`, `yearsPlaying`, `bio`, `avatarUrl`) can be `null`. `avatarUrl` is the path of the avatar image on the API (see Avatars); it's changed only by the avatar endpoints, `PUT` ignores it. `positions` is ordered: the first one is the main role. `status` is what others see and `presenceStatus` what the player picked (see [Player status](#player-status)); `PUT` ignores both. `discord` and `presenceStatus` are returned only here, because it's the owner's own profile.
+Lists are always `[]`, never `null`. Optional fields (`discord`, `riotId`, `countryCode`, `rank`, `rankDivision`, `birthDate`, `age`, `yearsPlaying`, `bio`, `avatarUrl`) can be `null`. `avatarUrl` is the path of the avatar image on the API (see Avatars); it's changed only by the avatar endpoints, `PUT` ignores it. `positions` is ordered: the first one is the main role. `status` is what others see and `presenceStatus` what the player picked (see [Player status](#player-status)); `PUT` ignores both. `age` is calculated from `birthDate` on every read (`null` without one), so `PUT` ignores it too. `discord`, `birthDate` and `presenceStatus` are returned only here, because it's the owner's own profile.
 
 **`PUT /api/v1/me/profile`** saves the profile (the first save creates it) and returns it as saved, in the same shape as `GET`, with `200`. It **replaces every field**, so send the whole form: a missing field is saved as empty (`null` / `[]`) or as its default. Other fields (`userId`, `username`, `createdAt`…) are ignored, so a profile from `GET` can be edited and sent back.
 
@@ -198,7 +203,7 @@ Lists are always `[]`, never `null`. Optional fields (`discord`, `riotId`, `coun
   "positions": ["MID", "TOP"],
   "languages": ["PL", "EN"],
   "gender": "UNSPECIFIED",
-  "age": 21,
+  "birthDate": "2005-03-14",
   "yearsPlaying": 3,
   "voiceChat": "ANY",
   "playStyle": "CASUAL",
@@ -219,7 +224,7 @@ Lists are always `[]`, never `null`. Optional fields (`discord`, `riotId`, `coun
 | `positions`         | `TOP`, `JUNGLE`, `MID`, `BOT`, `SUPPORT`; the first one is the main role                                              |
 | `languages`         | up to 10 ISO 639-1 codes, e.g. `PL`, `EN`                                                                             |
 | `gender`            | `FEMALE`, `MALE`, `OTHER` or `UNSPECIFIED` (default)                                                                  |
-| `age`               | 13-100                                                                                                                |
+| `birthDate`         | `YYYY-MM-DD`, 13-100 years old. Private: others see only `age`. The database checks only the lower limit              |
 | `yearsPlaying`      | 0-30                                                                                                                  |
 | `voiceChat`         | `VOICE`, `TEXT_ONLY` or `ANY` (default)                                                                               |
 | `playStyle`         | `TOURNAMENT`, `RANKED_DUO`, `TRYHARD` or `CASUAL` (default)                                                           |
@@ -231,12 +236,12 @@ Lists are always `[]`, never `null`. Optional fields (`discord`, `riotId`, `coun
 The API also cleans the input: strings are trimmed and an empty one is saved as `null`, codes and enum values are uppercased (`"pl"` → `"PL"`), and duplicates are removed from lists. The first invalid field returns `400` with its name, so the form can show the message next to it:
 
 ```json
-{ "error": "must be between 13 and 100", "code": "invalid_field", "field": "age" }
+{ "error": "you must be at least 13 years old", "code": "invalid_field", "field": "birthDate" }
 ```
 
-A body that isn't JSON, or a field of the wrong type (e.g. `"age": "21"`), returns `400 invalid_json`.
+A body that isn't JSON, or a field of the wrong type (e.g. `"birthDate": 2005`), returns `400 invalid_json`.
 
-**`GET /api/v1/players/{username}`** returns another player's public profile, found by username in any case (`Nyxie` = `nyxie`): `{"profile": {...}}` with the same fields as above **except `discord` and `presenceStatus`**. `404 not_found` when there is no such player or they haven't saved a profile yet. The Discord tag is shared only with the other side of an accepted application (`GET /api/v1/applications/{id}/contact`).
+**`GET /api/v1/players/{username}`** returns another player's public profile, found by username in any case (`Nyxie` = `nyxie`): `{"profile": {...}}` with the same fields as above **except `discord`, `birthDate` and `presenceStatus`**. `404 not_found` when there is no such player or they haven't saved a profile yet. The Discord tag is shared only with the other side of an accepted application (`GET /api/v1/applications/{id}/contact`).
 
 A saved Discord username can be changed but not removed: `PUT /api/v1/me/profile` without it (or with `""`) then returns `400 invalid_field` with `field: "discord"`. Posting a listing and applying both need it, and the other side of an accepted application must be able to reach the player.
 

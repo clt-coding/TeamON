@@ -51,16 +51,25 @@ func (r *UserRepository) GetByID(ctx context.Context, id string) (*domain.User, 
 }
 
 // CompleteRegistration sets the username and password of a user who hasn't
-// finished signing up yet.
-func (r *UserRepository) CompleteRegistration(ctx context.Context, id, username, passwordHash string) (*domain.User, error) {
+// finished signing up yet. A birth date, if given, starts their profile (the
+// rest of it stays at the defaults), all or nothing. It must already be valid
+// (domain.ValidateBirthDate).
+func (r *UserRepository) CompleteRegistration(ctx context.Context, id, username, passwordHash string, birthDate *string) (*domain.User, error) {
 	user, err := scanUser(r.db.QueryRow(ctx, `
-		update users
-		set username = $2,
-		    password_hash = $3,
-		    password_changed_at = now(),
-		    registration_completed_at = now()
-		where id = $1 and registration_completed_at is null
-		returning `+userColumns, id, username, passwordHash))
+		with done as (
+			update users
+			set username = $2,
+			    password_hash = $3,
+			    password_changed_at = now(),
+			    registration_completed_at = now()
+			where id = $1 and registration_completed_at is null
+			returning *
+		), profile as (
+			insert into player_profiles (user_id, birth_date)
+			select id, $4::date from done where $4::date is not null
+			on conflict (user_id) do update set birth_date = excluded.birth_date
+		)
+		select `+userColumns+` from done`, id, username, passwordHash, birthDate))
 
 	switch {
 	case isUniqueViolation(err, "users_username_key"):

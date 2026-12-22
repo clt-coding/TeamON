@@ -99,6 +99,31 @@ func TestUserGetByIDErrors(t *testing.T) {
 	}
 }
 
+func TestUserCompleteRegistrationWithBirthDate(t *testing.T) {
+	db := testDB(t)
+	users, profiles := NewUserRepository(db), NewProfileRepository(db)
+	ctx := context.Background()
+	u, _ := users.UpsertVerified(ctx, uniqueEmail())
+	date := yearsAgo(20)
+
+	// A failed registration leaves no profile behind.
+	_, taken := newPlayer(t, db)
+	if _, err := users.CompleteRegistration(ctx, u.ID, taken, testHash, &date); !errors.Is(err, domain.ErrUsernameTaken) {
+		t.Fatalf("taken username: error = %v, want ErrUsernameTaken", err)
+	}
+	if _, err := profiles.GetByUserID(ctx, u.ID); !errors.Is(err, domain.ErrNotFound) {
+		t.Errorf("profile after a failed registration: error = %v, want ErrNotFound", err)
+	}
+
+	if _, err := users.CompleteRegistration(ctx, u.ID, uniqueName(), testHash, &date); err != nil {
+		t.Fatalf("CompleteRegistration() error = %v", err)
+	}
+	p, err := profiles.GetByUserID(ctx, u.ID)
+	if err != nil || p.BirthDate == nil || *p.BirthDate != date || p.Age == nil || *p.Age != 20 {
+		t.Errorf("profile = %+v, %v; want the birth date %s and age 20", p, err, date)
+	}
+}
+
 func TestUserCompleteRegistration(t *testing.T) {
 	users := NewUserRepository(testDB(t))
 	ctx := context.Background()
@@ -106,7 +131,7 @@ func TestUserCompleteRegistration(t *testing.T) {
 	name := uniqueName()
 	hash := "$argon2id$v=19$m=19456,t=2,p=1$c2FsdHNhbHRzYWx0c2FsdA$aGFzaGhhc2hoYXNoaGFzaGhhc2hoYXNoaGFzaGhhc2g"
 
-	done, err := users.CompleteRegistration(ctx, u.ID, name, hash)
+	done, err := users.CompleteRegistration(ctx, u.ID, name, hash, nil)
 	if err != nil {
 		t.Fatalf("CompleteRegistration() error = %v", err)
 	}
@@ -114,19 +139,19 @@ func TestUserCompleteRegistration(t *testing.T) {
 		t.Errorf("user = %+v, want a registered user", done)
 	}
 
-	if _, err := users.CompleteRegistration(ctx, u.ID, uniqueName(), hash); !errors.Is(err, domain.ErrRegistrationComplete) {
+	if _, err := users.CompleteRegistration(ctx, u.ID, uniqueName(), hash, nil); !errors.Is(err, domain.ErrRegistrationComplete) {
 		t.Errorf("second registration: error = %v, want ErrRegistrationComplete", err)
 	}
 
 	other, _ := users.UpsertVerified(ctx, uniqueEmail())
-	if _, err := users.CompleteRegistration(ctx, other.ID, upper(name), hash); !errors.Is(err, domain.ErrUsernameTaken) {
+	if _, err := users.CompleteRegistration(ctx, other.ID, upper(name), hash, nil); !errors.Is(err, domain.ErrUsernameTaken) {
 		t.Errorf("same username, other case: error = %v, want ErrUsernameTaken", err)
 	}
 
-	if _, err := users.CompleteRegistration(ctx, unknownID, uniqueName(), hash); !errors.Is(err, domain.ErrNotFound) {
+	if _, err := users.CompleteRegistration(ctx, unknownID, uniqueName(), hash, nil); !errors.Is(err, domain.ErrNotFound) {
 		t.Errorf("unknown user: error = %v, want ErrNotFound", err)
 	}
-	if _, err := users.CompleteRegistration(ctx, other.ID, uniqueName(), "plain-text"); err == nil {
+	if _, err := users.CompleteRegistration(ctx, other.ID, uniqueName(), "plain-text", nil); err == nil {
 		t.Error("plain-text password hash: want the database to reject it")
 	}
 }
@@ -144,7 +169,7 @@ func TestUserLoginRecordAndLockout(t *testing.T) {
 	}
 
 	hash := "$argon2id$v=19$m=19456,t=2,p=1$c2FsdHNhbHRzYWx0c2FsdA$aGFzaGhhc2hoYXNoaGFzaGhhc2hoYXNoaGFzaGhhc2g"
-	if _, err := users.CompleteRegistration(ctx, u.ID, uniqueName(), hash); err != nil {
+	if _, err := users.CompleteRegistration(ctx, u.ID, uniqueName(), hash, nil); err != nil {
 		t.Fatal(err)
 	}
 	rec, _ = users.GetLoginByEmail(ctx, email)

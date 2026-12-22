@@ -127,6 +127,12 @@ export interface PlayerProfile {
   /** ISO 639-1, uppercase, e.g. ["PL", "EN"]. */
   languages: string[];
   gender: Gender;
+  /**
+   * "YYYY-MM-DD" (the value of <input type="date">). Private: only in the
+   * owner's own profile.
+   */
+  birthDate: string | null;
+  /** Calculated by the API from birthDate; read-only. */
   age: number | null;
   yearsPlaying: number | null;
   voiceChat: VoiceChatPref;
@@ -153,9 +159,9 @@ export interface PlayerProfile {
 
 /**
  * Another player's profile (GET /api/v1/players/{username}): never has their
- * Discord or the status they picked (`status` is what they show).
+ * Discord, birth date or the status they picked (`status` is what they show).
  */
-export type PublicPlayerProfile = Omit<PlayerProfile, "discord" | "presenceStatus">;
+export type PublicPlayerProfile = Omit<PlayerProfile, "discord" | "birthDate" | "presenceStatus">;
 
 /**
  * The editable part of a profile (PUT /api/v1/me/profile). Saving replaces
@@ -171,7 +177,7 @@ export type ProfileInput = Pick<
   | "positions"
   | "languages"
   | "gender"
-  | "age"
+  | "birthDate"
   | "yearsPlaying"
   | "voiceChat"
   | "playStyle"

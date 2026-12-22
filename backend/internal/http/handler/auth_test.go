@@ -211,6 +211,23 @@ func TestRegister(t *testing.T) {
 	}
 }
 
+func TestRegisterBirthDate(t *testing.T) {
+	body := `{"username":"Nyxie","password":"correct horse","passwordConfirm":"correct horse","birthDate":"2005-03-14"}`
+	auth := signedIn(httpx.Auth{UserID: "user-1", SessionID: "session-1"})
+
+	svc := &fakeAuth{result: testResult(testUser)}
+	h, _ := newHandler(svc, AuthOptions{})
+	if w := do(h.Register, http.MethodPost, body, auth); w.Code != http.StatusOK || svc.register.BirthDate == nil || *svc.register.BirthDate != "2005-03-14" {
+		t.Errorf("status = %d, birth date %v", w.Code, svc.register.BirthDate)
+	}
+
+	h, _ = newHandler(&fakeAuth{err: &domain.FieldError{Field: "birthDate", Message: "too young"}}, AuthOptions{})
+	w := do(h.Register, http.MethodPost, body, auth)
+	if got := decode[httpx.ErrorBody](t, w); w.Code != http.StatusBadRequest || got.Code != "invalid_field" || got.Field != "birthDate" || got.Error != "too young" {
+		t.Errorf("invalid birth date: status = %d, body %s", w.Code, w.Body)
+	}
+}
+
 func TestRefresh(t *testing.T) {
 	svc := &fakeAuth{result: testResult(testUser)}
 	h, _ := newHandler(svc, AuthOptions{})

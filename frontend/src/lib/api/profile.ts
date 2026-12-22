@@ -9,6 +9,7 @@ import type { LolRank, PlayerProfile, ProfileInput, PublicPlayerProfile } from "
 /** The API's limits (backend/internal/domain/profile.go), for form validation. */
 export const PROFILE_LIMITS = {
   discord: { min: 2, max: 64 },
+  /** Of the age on the day of saving, calculated from birthDate. */
   age: { min: 13, max: 100 },
   yearsPlaying: { min: 0, max: 30 },
   bioLength: 1000,
@@ -25,7 +26,7 @@ export function rankHasDivision(rank: LolRank | null): boolean {
 }
 
 /**
- * The signed-in player's profile, including their Discord.
+ * The signed-in player's profile, including their Discord and birth date.
  * null when they have never saved one: show an empty profile form.
  */
 export async function getMyProfile(signal?: AbortSignal): Promise<PlayerProfile | null> {
@@ -42,7 +43,7 @@ export async function getMyProfile(signal?: AbortSignal): Promise<PlayerProfile 
  * the editable fields are sent.
  *
  * An invalid field throws ApiError "invalid_field" (400) whose `field` names
- * it ("riotId", "age"…) and whose message says what is wrong. A saved Discord
+ * it ("riotId", "birthDate"…) and whose message says what is wrong. A saved Discord
  * can be changed but not removed: sending it empty gives "invalid_field" for
  * "discord".
  */
@@ -56,7 +57,7 @@ export async function updateMyProfile(input: ProfileInput, signal?: AbortSignal)
 }
 
 /**
- * Another player's public profile (without Discord), by username in any case.
+ * Another player's public profile (without Discord and birth date), by username in any case.
  * Throws ApiError "not_found" (404) when there is no such player or they
  * haven't saved a profile yet.
  */
@@ -89,7 +90,7 @@ export function toProfileInput(profile: ProfileInput | null): ProfileInput {
       positions: [],
       languages: [],
       gender: "UNSPECIFIED",
-      age: null,
+      birthDate: null,
       yearsPlaying: null,
       voiceChat: "ANY",
       playStyle: "CASUAL",
@@ -108,7 +109,7 @@ export function toProfileInput(profile: ProfileInput | null): ProfileInput {
     positions: [...profile.positions],
     languages: [...profile.languages],
     gender: profile.gender,
-    age: profile.age,
+    birthDate: profile.birthDate,
     yearsPlaying: profile.yearsPlaying,
     voiceChat: profile.voiceChat,
     playStyle: profile.playStyle,

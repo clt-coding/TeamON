@@ -32,8 +32,11 @@ type fakeUsers struct {
 	upsertedEmail string
 	deletedID     string
 	successID     string // last RecordSuccessfulLogin
-	completed     struct{ id, username, hash string }
-	failed        []failedLogin
+	completed     struct {
+		id, username, hash string
+		birthDate          *string
+	}
+	failed []failedLogin
 }
 
 type failedLogin struct {
@@ -62,8 +65,8 @@ func (f *fakeUsers) Delete(_ context.Context, id string) error {
 	return f.deleteErr
 }
 
-func (f *fakeUsers) CompleteRegistration(_ context.Context, id, username, hash string) (*domain.User, error) {
-	f.completed.id, f.completed.username, f.completed.hash = id, username, hash
+func (f *fakeUsers) CompleteRegistration(_ context.Context, id, username, hash string, birthDate *string) (*domain.User, error) {
+	f.completed.id, f.completed.username, f.completed.hash, f.completed.birthDate = id, username, hash, birthDate
 	if f.completeErr != nil {
 		return nil, f.completeErr
 	}

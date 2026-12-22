@@ -93,7 +93,7 @@ describe("register", () => {
     setAccessToken("before");
     const done = authResponse("after", { ...user, username: "faker", registrationComplete: true });
     const fetch = mockFetch(jsonResponse(200, done));
-    const input = { username: "faker", password: "secret-pass", passwordConfirm: "secret-pass" };
+    const input = { username: "faker", password: "secret-pass", passwordConfirm: "secret-pass", birthDate: "2005-03-14" };
 
     await expect(register(input)).resolves.toEqual(done);
 

@@ -5,6 +5,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 )
 
 func ptr[T any](v T) *T { return &v }
@@ -19,7 +20,7 @@ func TestProfileInputNormalize(t *testing.T) {
 		Positions:         []string{"mid", " TOP ", "", "MID"},
 		Languages:         []string{"pl", "EN", " ", "PL"},
 		Gender:            "female",
-		Age:               ptr(21),
+		BirthDate:         ptr(" 2005-03-14 "),
 		YearsPlaying:      ptr(0),
 		VoiceChatPref:     "voice",
 		PlayStyle:         "ranked_duo",
@@ -42,7 +43,7 @@ func TestProfileInputNormalize(t *testing.T) {
 		Positions:         []string{"MID", "TOP"},
 		Languages:         []string{"PL", "EN"},
 		Gender:            "FEMALE",
-		Age:               ptr(21),
+		BirthDate:         ptr("2005-03-14"),
 		YearsPlaying:      ptr(0),
 		VoiceChatPref:     "VOICE",
 		PlayStyle:         "RANKED_DUO",
@@ -55,9 +56,65 @@ func TestProfileInputNormalize(t *testing.T) {
 		t.Errorf("Normalize() =\n%+v\nwant\n%+v", got, want)
 	}
 	// The result doesn't share pointers with the input.
-	*in.Age = 99
-	if *got.Age != 21 {
+	*in.YearsPlaying = 9
+	if *got.YearsPlaying != 0 {
 		t.Error("Normalize() kept a pointer to the input")
+	}
+}
+
+// yearsAgo is today's date n years ago: someone born then is n years old.
+func yearsAgo(n int) string {
+	return time.Now().UTC().AddDate(-n, 0, 0).Format(time.DateOnly)
+}
+
+func TestValidatorBirthDate(t *testing.T) {
+	today := time.Date(2026, 12, 22, 15, 30, 0, 0, time.UTC)
+	tests := []struct {
+		name, date string
+		now        time.Time
+		ok         bool
+	}{
+		{"13th birthday", "2013-12-22", today, true},
+		{"a day before the 13th birthday", "2013-12-23", today, false},
+		{"100 years, last day", "1925-12-23", today, true},
+		{"101st birthday", "1925-12-22", today, false},
+		{"tomorrow", "2026-12-23", today, false},
+		{"born on Feb 29, 13 on Mar 1", "2012-02-29", time.Date(2025, 3, 1, 0, 0, 0, 0, time.UTC), true},
+		{"born on Feb 29, still 12 on Feb 28", "2012-02-29", time.Date(2025, 2, 28, 23, 59, 0, 0, time.UTC), false},
+		{"no such day", "2005-02-30", today, false},
+		{"no leading zeros", "2005-3-4", today, false},
+		{"with a time", "2005-03-14T00:00:00Z", today, false},
+		{"not a date", "abc", today, false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var v validator
+			got := v.birthDate(&tt.date, tt.now)
+			if tt.ok {
+				if v.err != nil || got == nil || *got != tt.date {
+					t.Errorf("birthDate(%q) = %v, %v; want it accepted", tt.date, got, v.err)
+				}
+				return
+			}
+			if got != nil || v.err == nil || v.err.Field != "birthDate" || v.err.Message == "" {
+				t.Errorf("birthDate(%q) = %v, %+v; want a birthDate error", tt.date, got, v.err)
+			}
+		})
+	}
+}
+
+func TestValidateBirthDate(t *testing.T) {
+	for _, empty := range []*string{nil, ptr(" ")} {
+		if got, err := ValidateBirthDate(empty); got != nil || err != nil {
+			t.Errorf("no date: %v, %v; want nil, nil", got, err)
+		}
+	}
+	if got, err := ValidateBirthDate(ptr(" 2005-03-14 ")); err != nil || got == nil || *got != "2005-03-14" {
+		t.Errorf("valid date: %v, %v", got, err)
+	}
+	var fe *FieldError
+	if got, err := ValidateBirthDate(ptr(yearsAgo(12))); got != nil || !errors.As(err, &fe) || fe.Field != "birthDate" {
+		t.Errorf("12 years old: %v, %v; want a FieldError for birthDate", got, err)
 	}
 }
 
@@ -130,8 +187,8 @@ func TestProfileInputNormalizeInvalid(t *testing.T) {
 		{"language of three letters", ProfileInput{Languages: []string{"PL", "ENG"}}, "languages"},
 		{"too many languages", ProfileInput{Languages: languages}, "languages"},
 		{"unknown gender", ProfileInput{Gender: "X"}, "gender"},
-		{"age 12", ProfileInput{Age: ptr(12)}, "age"},
-		{"age 101", ProfileInput{Age: ptr(101)}, "age"},
+		{"birth date of a 12-year-old", ProfileInput{BirthDate: ptr(yearsAgo(12))}, "birthDate"},
+		{"birth date in another format", ProfileInput{BirthDate: ptr("14.03.2005")}, "birthDate"},
 		{"negative years playing", ProfileInput{YearsPlaying: ptr(-1)}, "yearsPlaying"},
 		{"31 years playing", ProfileInput{YearsPlaying: ptr(31)}, "yearsPlaying"},
 		{"unknown voice chat", ProfileInput{VoiceChatPref: "DISCORD"}, "voiceChat"},
@@ -161,7 +218,7 @@ func TestProfileInputNormalizeInvalid(t *testing.T) {
 }
 
 func TestProfileInputNormalizeReportsTheFirstField(t *testing.T) {
-	_, err := ProfileInput{DiscordTag: ptr("a"), Age: ptr(5), Interests: []string{strings.Repeat("x", 40)}}.Normalize()
+	_, err := ProfileInput{DiscordTag: ptr("a"), BirthDate: ptr("x"), Interests: []string{strings.Repeat("x", 40)}}.Normalize()
 
 	var fe *FieldError
 	if !errors.As(err, &fe) || fe.Field != "discord" {

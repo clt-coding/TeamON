@@ -54,6 +54,12 @@ export interface RegisterInput {
   username: string;
   password: string;
   passwordConfirm: string;
+  /**
+   * "YYYY-MM-DD", saved in the new profile. A wrong date or someone under 13
+   * throws ApiError "invalid_field" with field "birthDate", and the sign-up
+   * isn't finished. Send it in updateMyProfile too: that replaces every field.
+   */
+  birthDate?: string;
 }
 
 /** Finishes sign-up for a signed-in user whose registration isn't complete. */

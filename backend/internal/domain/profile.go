@@ -12,8 +12,8 @@ import (
 
 // Profile is a player's gaming profile (player_profiles, 1:1 with users).
 // DiscordTag is PRIVATE: only the owner may see it (and, later, the other
-// side of an ACCEPTED application). So is Presence.Chosen: others may see
-// only Presence.Status.
+// side of an ACCEPTED application). So are BirthDate (others may see only Age)
+// and Presence.Chosen (others may see only Presence.Status).
 type Profile struct {
 	UserID            string
 	Username          *string
@@ -25,7 +25,8 @@ type Profile struct {
 	Positions         []string // ordered: the first one is the main role
 	Languages         []string
 	Gender            string
-	Age               *int
+	BirthDate         *string // "YYYY-MM-DD"
+	Age               *int    // calculated from the birth date
 	YearsPlaying      *int
 	VoiceChatPref     string
 	PlayStyle         string
@@ -40,7 +41,7 @@ type Profile struct {
 }
 
 // Limits of the profile fields. The database checks the same ones (except
-// MaxLanguages and MaxTagLength, which only the API enforces).
+// MaxAge, MaxLanguages and MaxTagLength, which only the API enforces).
 const (
 	MinDiscordLength     = 2
 	MaxDiscordLength     = 64
@@ -82,7 +83,7 @@ type ProfileInput struct {
 	Positions         []string
 	Languages         []string
 	Gender            string
-	Age               *int
+	BirthDate         *string // "YYYY-MM-DD"
 	YearsPlaying      *int
 	VoiceChatPref     string
 	PlayStyle         string
@@ -110,7 +111,7 @@ func (in ProfileInput) Normalize() (ProfileInput, error) {
 		Positions:         v.enumList("positions", in.Positions, positions),
 		Languages:         v.languages(in.Languages),
 		Gender:            v.enum("gender", in.Gender, genders, "UNSPECIFIED"),
-		Age:               v.number("age", in.Age, MinAge, MaxAge),
+		BirthDate:         v.birthDate(in.BirthDate, time.Now().UTC()),
 		YearsPlaying:      v.number("yearsPlaying", in.YearsPlaying, 0, MaxYearsPlaying),
 		VoiceChatPref:     v.enum("voiceChat", in.VoiceChatPref, voiceChatPrefs, "ANY"),
 		PlayStyle:         v.enum("playStyle", in.PlayStyle, playStyles, "CASUAL"),
@@ -229,6 +230,44 @@ func (v *validator) number(field string, n *int, minValue, maxValue int) *int {
 	}
 	value := *n
 	return &value
+}
+
+// ValidateBirthDate checks an optional birth date the same way a profile does.
+// It returns the trimmed date ("" → nil) or a *FieldError.
+func ValidateBirthDate(s *string) (*string, error) {
+	var v validator
+	date := v.birthDate(s, time.Now().UTC())
+	if v.err != nil {
+		return nil, v.err
+	}
+	return date, nil
+}
+
+// birthDate checks an optional "YYYY-MM-DD" date of someone who is
+// MinAge-MaxAge years old on the day of now.
+func (v *validator) birthDate(s *string, now time.Time) *string {
+	const field = "birthDate"
+	d := strings.TrimSpace(deref(s))
+	if d == "" {
+		return nil
+	}
+	born, err := time.Parse(time.DateOnly, d)
+	if err != nil {
+		v.fail(field, `must be a real date like "2005-03-14" (YYYY-MM-DD)`)
+		return nil
+	}
+	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC)
+	switch {
+	case born.After(today):
+		v.fail(field, "must not be in the future")
+	case born.AddDate(MinAge, 0, 0).After(today):
+		v.fail(field, fmt.Sprintf("you must be at least %d years old", MinAge))
+	case !born.AddDate(MaxAge+1, 0, 0).After(today):
+		v.fail(field, fmt.Sprintf("you must be at most %d years old", MaxAge))
+	default:
+		return &d
+	}
+	return nil
 }
 
 // rank checks the tier and its division: IRON..DIAMOND need a division 1-4

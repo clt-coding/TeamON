@@ -70,7 +70,7 @@ func (h *Profile) UpdateMine(w http.ResponseWriter, r *http.Request) {
 }
 
 // GetPlayer handles GET /api/v1/players/{username}: another player's public
-// profile, without their Discord.
+// profile, without their Discord and birth date.
 func (h *Profile) GetPlayer(w http.ResponseWriter, r *http.Request) {
 	p, err := h.svc.GetPublic(r.Context(), r.PathValue("username"))
 	if err != nil {
@@ -85,7 +85,7 @@ func (h *Profile) writeError(w http.ResponseWriter, r *http.Request, err error) 
 }
 
 // profileRequest is the body of PUT /me/profile. It uses the field names of
-// the response; other fields (userId, username, createdAt…) are ignored, so
+// the response; other fields (userId, username, age, createdAt…) are ignored, so
 // the frontend may send back a profile it got from the API.
 type profileRequest struct {
 	Discord           *string  `json:"discord"`
@@ -96,7 +96,7 @@ type profileRequest struct {
 	Positions         []string `json:"positions"`
 	Languages         []string `json:"languages"`
 	Gender            string   `json:"gender"`
-	Age               *int     `json:"age"`
+	BirthDate         *string  `json:"birthDate"`
 	YearsPlaying      *int     `json:"yearsPlaying"`
 	VoiceChat         string   `json:"voiceChat"`
 	PlayStyle         string   `json:"playStyle"`
@@ -116,7 +116,7 @@ func (req profileRequest) toInput() domain.ProfileInput {
 		Positions:         req.Positions,
 		Languages:         req.Languages,
 		Gender:            req.Gender,
-		Age:               req.Age,
+		BirthDate:         req.BirthDate,
 		YearsPlaying:      req.YearsPlaying,
 		VoiceChatPref:     req.VoiceChat,
 		PlayStyle:         req.PlayStyle,
@@ -128,7 +128,7 @@ func (req profileRequest) toInput() domain.ProfileInput {
 }
 
 // publicProfileJSON is what every signed-in player may see. It must never
-// contain the Discord tag, or that the player is INVISIBLE.
+// contain the Discord tag, the birth date, or that the player is INVISIBLE.
 type publicProfileJSON struct {
 	UserID            string    `json:"userId"`
 	Username          *string   `json:"username"`
@@ -154,10 +154,11 @@ type publicProfileJSON struct {
 }
 
 // ownProfileJSON is the owner's view of their profile: the public one plus
-// Discord and the status they picked.
+// Discord, the birth date and the status they picked.
 type ownProfileJSON struct {
 	publicProfileJSON
 	Discord        *string `json:"discord"`
+	BirthDate      *string `json:"birthDate"`
 	PresenceStatus string  `json:"presenceStatus"`
 }
 
@@ -191,6 +192,7 @@ func toOwnProfileJSON(p *domain.Profile) ownProfileJSON {
 	return ownProfileJSON{
 		publicProfileJSON: toPublicProfileJSON(p),
 		Discord:           p.DiscordTag,
+		BirthDate:         p.BirthDate,
 		PresenceStatus:    p.Presence.Chosen,
 	}
 }

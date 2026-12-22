@@ -130,7 +130,7 @@ func (h *Auth) Login(w http.ResponseWriter, r *http.Request) {
 }
 
 // Register handles POST /api/v1/auth/register
-// {"username", "password", "passwordConfirm"} for a signed-in user.
+// {"username", "password", "passwordConfirm", "birthDate"?} for a signed-in user.
 func (h *Auth) Register(w http.ResponseWriter, r *http.Request) {
 	auth, ok := httpx.AuthFrom(r.Context())
 	if !ok {
@@ -138,9 +138,10 @@ func (h *Auth) Register(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var req struct {
-		Username        string `json:"username"`
-		Password        string `json:"password"`
-		PasswordConfirm string `json:"passwordConfirm"`
+		Username        string  `json:"username"`
+		Password        string  `json:"password"`
+		PasswordConfirm string  `json:"passwordConfirm"`
+		BirthDate       *string `json:"birthDate"`
 	}
 	if !decodeJSON(w, r, &req) {
 		return
@@ -152,6 +153,7 @@ func (h *Auth) Register(w http.ResponseWriter, r *http.Request) {
 		Username:        req.Username,
 		Password:        req.Password,
 		PasswordConfirm: req.PasswordConfirm,
+		BirthDate:       req.BirthDate,
 	})
 	if err != nil {
 		h.writeError(w, r, err)
@@ -280,6 +282,11 @@ var errorMappings = map[error]errorMapping{
 // returned as a generic 500, without internal details. Every 5xx is logged
 // with the full error (e.g. the email provider's answer).
 func (h *Auth) writeError(w http.ResponseWriter, r *http.Request, err error) {
+	var fe *domain.FieldError
+	if errors.As(err, &fe) {
+		httpx.WriteJSON(w, http.StatusBadRequest, httpx.ErrorBody{Error: fe.Message, Code: "invalid_field", Field: fe.Field})
+		return
+	}
 	for target, m := range errorMappings {
 		if errors.Is(err, target) {
 			if m.status >= http.StatusInternalServerError {

@@ -23,7 +23,8 @@ func NewProfileService(profiles ProfileStore) *ProfileService {
 	return &ProfileService{profiles: profiles}
 }
 
-// GetOwn returns the signed-in player's profile, including the Discord tag.
+// GetOwn returns the signed-in player's profile, including the Discord tag
+// and the birth date.
 // domain.ErrNotFound means they haven't saved a profile yet.
 func (s *ProfileService) GetOwn(ctx context.Context, userID string) (*domain.Profile, error) {
 	return s.profiles.GetByUserID(ctx, userID)
@@ -52,7 +53,7 @@ func (s *ProfileService) UpdateOwn(ctx context.Context, userID string, in domain
 }
 
 // GetPublic returns a player's profile by username (in any case), without the
-// Discord tag. domain.ErrNotFound when there is no such player or they have
+// Discord tag and the birth date. domain.ErrNotFound when there is no such player or they have
 // no profile yet.
 func (s *ProfileService) GetPublic(ctx context.Context, username string) (*domain.Profile, error) {
 	name, err := domain.ValidateUsername(username)
@@ -63,6 +64,6 @@ func (s *ProfileService) GetPublic(ctx context.Context, username string) (*domai
 	if err != nil {
 		return nil, err
 	}
-	p.DiscordTag = nil // never public, even if the store returned it
+	p.DiscordTag, p.BirthDate = nil, nil // never public, even if the store returned them
 	return p, nil
 }

@@ -21,7 +21,7 @@ type UserStore interface {
 	UpsertVerified(ctx context.Context, email string) (*domain.User, error)
 	GetByID(ctx context.Context, id string) (*domain.User, error)
 	Delete(ctx context.Context, id string) error
-	CompleteRegistration(ctx context.Context, id, username, passwordHash string) (*domain.User, error)
+	CompleteRegistration(ctx context.Context, id, username, passwordHash string, birthDate *string) (*domain.User, error)
 	GetLoginByEmail(ctx context.Context, email string) (*domain.LoginRecord, error)
 	RecordFailedLogin(ctx context.Context, id string, maxAttempts int, lockFor time.Duration) error
 	RecordSuccessfulLogin(ctx context.Context, id string) error
@@ -349,9 +349,11 @@ type RegisterInput struct {
 	Username        string
 	Password        string
 	PasswordConfirm string
+	BirthDate       *string // optional, "YYYY-MM-DD"
 }
 
-// CompleteRegistration saves the username and password of a signed-in user
+// CompleteRegistration saves the username and password (and the birth date, if
+// given, in the profile) of a signed-in user
 // who verified their email but hasn't finished signing up. It returns a new
 // access token that marks the registration as complete; the refresh token
 // stays the same.
@@ -363,12 +365,16 @@ func (s *AuthService) CompleteRegistration(ctx context.Context, in RegisterInput
 	if err := domain.ValidatePassword(in.Password, in.PasswordConfirm); err != nil {
 		return nil, err
 	}
+	birthDate, err := domain.ValidateBirthDate(in.BirthDate)
+	if err != nil {
+		return nil, err
+	}
 
 	hash, err := s.Passwords.Hash(in.Password)
 	if err != nil {
 		return nil, err
 	}
-	user, err := s.Users.CompleteRegistration(ctx, in.UserID, username, hash)
+	user, err := s.Users.CompleteRegistration(ctx, in.UserID, username, hash, birthDate)
 	if err != nil {
 		return nil, err
 	}
