@@ -209,7 +209,7 @@ func TestUserDeleteFreesEmailAndUsername(t *testing.T) {
 	if err != nil || again.ID == a.id || again.RegistrationComplete() {
 		t.Fatalf("signing up again = %+v, %v; want a new, empty account", again, err)
 	}
-	if _, err := users.CompleteRegistration(ctx, again.ID, a.username, testHash); err != nil {
+	if _, err := users.CompleteRegistration(ctx, again.ID, a.username, testHash, nil); err != nil {
 		t.Errorf("taking the username again: error = %v", err)
 	}
 	if _, err := NewProfileRepository(db).GetByUserID(ctx, again.ID); !errors.Is(err, domain.ErrNotFound) {

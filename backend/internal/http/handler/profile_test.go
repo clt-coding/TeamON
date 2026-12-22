@@ -53,7 +53,7 @@ func fullProfile() *domain.Profile {
 		UserID: "me", Username: strPtr("nyxie"), DiscordTag: strPtr("nyxie_dc"),
 		RiotID: strPtr("Nyx#EUW"), CountryCode: strPtr("PL"), RankTier: strPtr("GOLD"), RankDivision: intPtr(2),
 		Positions: []string{"MID", "TOP"}, Languages: []string{"PL", "EN"}, Gender: "FEMALE",
-		Age: intPtr(21), YearsPlaying: intPtr(3), VoiceChatPref: "VOICE", PlayStyle: "TRYHARD", LookingNow: true,
+		BirthDate: strPtr("2005-03-14"), Age: intPtr(21), YearsPlaying: intPtr(3), VoiceChatPref: "VOICE", PlayStyle: "TRYHARD", LookingNow: true,
 		Bio: strPtr("hej"), FavoriteChampions: []string{"Lux"}, Interests: []string{"Anime"},
 		AvatarID:  strPtr("8b6f0d2e-0000-4000-8000-0000000000aa"),
 		Presence:  domain.Presence{Chosen: domain.StatusInvisible, Connected: true},
@@ -118,7 +118,7 @@ func TestGetMineIncludesDiscord(t *testing.T) {
 	want := map[string]any{
 		"userId": "me", "username": "nyxie", "discord": "nyxie_dc", "riotId": "Nyx#EUW", "countryCode": "PL",
 		"rank": "GOLD", "rankDivision": 2.0, "positions": []any{"MID", "TOP"}, "languages": []any{"PL", "EN"},
-		"gender": "FEMALE", "age": 21.0, "yearsPlaying": 3.0, "voiceChat": "VOICE", "playStyle": "TRYHARD",
+		"gender": "FEMALE", "birthDate": "2005-03-14", "age": 21.0, "yearsPlaying": 3.0, "voiceChat": "VOICE", "playStyle": "TRYHARD",
 		"lookingNow": true, "bio": "hej", "favoriteChampions": []any{"Lux"}, "interests": []any{"Anime"},
 		"status": "OFFLINE", "presenceStatus": "INVISIBLE",
 		"avatarUrl": "/api/v1/avatars/8b6f0d2e-0000-4000-8000-0000000000aa", "createdAt": "2026-12-09T14:00:00Z", "updatedAt": "2026-12-09T15:00:00Z",
@@ -137,7 +137,7 @@ func TestGetMineEmptyListsAreArrays(t *testing.T) {
 			t.Errorf("%s = %v, want []", key, profile[key])
 		}
 	}
-	for _, key := range []string{"discord", "avatarUrl"} {
+	for _, key := range []string{"discord", "birthDate", "age", "avatarUrl"} {
 		if v, ok := profile[key]; !ok || v != nil {
 			t.Errorf("%s = %v, want null", key, v)
 		}
@@ -162,10 +162,10 @@ func TestUpdateMine(t *testing.T) {
 	svc := &fakeProfileService{profile: fullProfile()}
 	body := `{
 		"discord": "nyxie_dc", "riotId": "Nyx#EUW", "countryCode": "PL", "rank": "GOLD", "rankDivision": 2,
-		"positions": ["MID", "TOP"], "languages": ["PL", "EN"], "gender": "FEMALE", "age": 21,
+		"positions": ["MID", "TOP"], "languages": ["PL", "EN"], "gender": "FEMALE", "birthDate": "2005-03-14",
 		"yearsPlaying": 3, "voiceChat": "VOICE", "playStyle": "TRYHARD", "lookingNow": true, "bio": "hej",
 		"favoriteChampions": ["Lux"], "interests": ["Anime"],
-		"userId": "someone-else", "username": "ignored", "createdAt": "2020-01-01T00:00:00Z"
+		"userId": "someone-else", "username": "ignored", "age": 50, "createdAt": "2020-01-01T00:00:00Z"
 	}`
 	status, resp, _ := callProfile(t, svc, updateMine, http.MethodPut, body, true)
 
@@ -175,7 +175,7 @@ func TestUpdateMine(t *testing.T) {
 	want := domain.ProfileInput{
 		DiscordTag: strPtr("nyxie_dc"), RiotID: strPtr("Nyx#EUW"), CountryCode: strPtr("PL"),
 		RankTier: strPtr("GOLD"), RankDivision: intPtr(2), Positions: []string{"MID", "TOP"},
-		Languages: []string{"PL", "EN"}, Gender: "FEMALE", Age: intPtr(21), YearsPlaying: intPtr(3),
+		Languages: []string{"PL", "EN"}, Gender: "FEMALE", BirthDate: strPtr("2005-03-14"), YearsPlaying: intPtr(3),
 		VoiceChatPref: "VOICE", PlayStyle: "TRYHARD", LookingNow: true, Bio: strPtr("hej"),
 		FavoriteChampions: []string{"Lux"}, Interests: []string{"Anime"},
 	}
@@ -208,7 +208,7 @@ func TestUpdateMineErrors(t *testing.T) {
 	}{
 		{"not signed in", `{}`, false, nil, http.StatusUnauthorized, "unauthorized", nil},
 		{"not JSON", `{`, true, nil, http.StatusBadRequest, "invalid_json", nil},
-		{"wrong type", `{"age": "21"}`, true, nil, http.StatusBadRequest, "invalid_json", nil},
+		{"wrong type", `{"birthDate": 20050314}`, true, nil, http.StatusBadRequest, "invalid_json", nil},
 		{"invalid field", `{}`, true, &domain.FieldError{Field: "riotId", Message: "bad"}, http.StatusBadRequest, "invalid_field", "riotId"},
 		{"user gone", `{}`, true, domain.ErrNotFound, http.StatusNotFound, "not_found", nil},
 		{"database error", `{}`, true, errors.New("boom"), http.StatusInternalServerError, "internal_error", nil},
@@ -237,7 +237,7 @@ func TestGetPlayerHidesDiscord(t *testing.T) {
 		t.Fatalf("status = %d, looked up %q", status, svc.gotUsername)
 	}
 	profile := body["profile"].(map[string]any)
-	for _, private := range []string{"discord", "presenceStatus"} {
+	for _, private := range []string{"discord", "birthDate", "presenceStatus"} {
 		if _, ok := profile[private]; ok {
 			t.Errorf("public profile has a %s key: %v", private, profile)
 		}
@@ -245,7 +245,7 @@ func TestGetPlayerHidesDiscord(t *testing.T) {
 	if profile["status"] != "OFFLINE" {
 		t.Errorf("status of an invisible player = %v, want OFFLINE", profile["status"])
 	}
-	if profile["username"] != "nyxie" || profile["rank"] != "GOLD" || profile["lookingNow"] != true || len(profile) != 21 {
+	if profile["username"] != "nyxie" || profile["rank"] != "GOLD" || profile["age"] != 21.0 || profile["lookingNow"] != true || len(profile) != 21 {
 		t.Errorf("profile = %v (%d keys), want all 21 public fields", profile, len(profile))
 	}
 }

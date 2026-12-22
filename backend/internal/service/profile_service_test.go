@@ -87,7 +87,7 @@ func TestProfileUpdateOwnStoreError(t *testing.T) {
 }
 
 func TestProfileGetPublic(t *testing.T) {
-	store := &fakeProfiles{profile: &domain.Profile{UserID: "u1", DiscordTag: strPtr("secret")}}
+	store := &fakeProfiles{profile: &domain.Profile{UserID: "u1", DiscordTag: strPtr("secret"), BirthDate: strPtr("2005-03-14")}}
 
 	got, err := NewProfileService(store).GetPublic(context.Background(), " Nyxie ")
 	if err != nil {
@@ -96,8 +96,8 @@ func TestProfileGetPublic(t *testing.T) {
 	if store.gotUsername != "Nyxie" {
 		t.Errorf("looked up %q, want the trimmed username", store.gotUsername)
 	}
-	if got.UserID != "u1" || got.DiscordTag != nil {
-		t.Errorf("GetPublic() = %+v, want the profile without Discord", got)
+	if got.UserID != "u1" || got.DiscordTag != nil || got.BirthDate != nil {
+		t.Errorf("GetPublic() = %+v, want the profile without Discord and the birth date", got)
 	}
 }
 

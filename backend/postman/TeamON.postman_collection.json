@@ -1885,6 +1885,70 @@
           ]
         },
         {
+          "name": "Register - under 13",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/register",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "register"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"username\": \"{{username}}\", \"password\": \"{{password}}\", \"passwordConfirm\": \"{{password}}\", \"birthDate\": \"{{birthDate12}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const d = new Date();",
+                  "d.setUTCFullYear(d.getUTCFullYear() - 12);",
+                  "pm.variables.set(\"birthDate12\", d.toISOString().slice(0, 10));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"invalid_field names birthDate\", () => {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.code).to.eql(\"invalid_field\");",
+                  "    pm.expect(body.field).to.eql(\"birthDate\");",
+                  "    pm.expect(body.error).to.be.a(\"string\").and.not.empty;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
           "name": "Register",
           "request": {
             "method": "POST",
@@ -2152,7 +2216,7 @@
             "description": "",
             "body": {
               "mode": "raw",
-              "raw": "{\"discord\": \"pm_discord\", \"age\": 7}",
+              "raw": "{\"discord\": \"pm_discord\", \"birthDate\": \"{{birthDate12}}\"}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -2162,6 +2226,17 @@
           },
           "event": [
             {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const d = new Date();",
+                  "d.setUTCFullYear(d.getUTCFullYear() - 12);",
+                  "pm.variables.set(\"birthDate12\", d.toISOString().slice(0, 10));"
+                ]
+              }
+            },
+            {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
@@ -2170,7 +2245,7 @@
                   "pm.test(\"invalid_field names the field\", () => {",
                   "    const body = pm.response.json();",
                   "    pm.expect(body.code).to.eql(\"invalid_field\");",
-                  "    pm.expect(body.field).to.eql(\"age\");",
+                  "    pm.expect(body.field).to.eql(\"birthDate\");",
                   "    pm.expect(body.error).to.be.a(\"string\").and.not.empty;",
                   "});"
                 ]
@@ -2205,7 +2280,7 @@
             "description": "",
             "body": {
               "mode": "raw",
-              "raw": "{\"age\": \"21\"}",
+              "raw": "{\"birthDate\": 2005}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -2348,7 +2423,7 @@
             "description": "",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"discord\": \"  pm_discord  \",\n  \"riotId\": \"Postman Nyx#EUW\",\n  \"countryCode\": \"pl\",\n  \"rank\": \"gold\",\n  \"rankDivision\": 2,\n  \"positions\": [\n    \"MID\",\n    \"TOP\",\n    \"MID\"\n  ],\n  \"languages\": [\n    \"pl\",\n    \"EN\",\n    \"PL\"\n  ],\n  \"gender\": \"UNSPECIFIED\",\n  \"age\": 21,\n  \"yearsPlaying\": 3,\n  \"voiceChat\": \"VOICE\",\n  \"playStyle\": \"RANKED_DUO\",\n  \"lookingNow\": true,\n  \"bio\": \"Gram wieczorami.\\nBez tiltu.\",\n  \"favoriteChampions\": [\n    \"Lux\",\n    \"lux\",\n    \"Kai'Sa\"\n  ],\n  \"interests\": [\n    \"Anime\"\n  ],\n  \"userId\": \"ignored\"\n}",
+              "raw": "{\n  \"discord\": \"  pm_discord  \",\n  \"riotId\": \"Postman Nyx#EUW\",\n  \"countryCode\": \"pl\",\n  \"rank\": \"gold\",\n  \"rankDivision\": 2,\n  \"positions\": [\n    \"MID\",\n    \"TOP\",\n    \"MID\"\n  ],\n  \"languages\": [\n    \"pl\",\n    \"EN\",\n    \"PL\"\n  ],\n  \"gender\": \"UNSPECIFIED\",\n  \"birthDate\": \"2005-03-14\",\n  \"yearsPlaying\": 3,\n  \"voiceChat\": \"VOICE\",\n  \"playStyle\": \"RANKED_DUO\",\n  \"lookingNow\": true,\n  \"bio\": \"Gram wieczorami.\\nBez tiltu.\",\n  \"favoriteChampions\": [\n    \"Lux\",\n    \"lux\",\n    \"Kai'Sa\"\n  ],\n  \"interests\": [\n    \"Anime\"\n  ],\n  \"userId\": \"ignored\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -2377,6 +2452,13 @@
                   "    pm.expect(p.favoriteChampions).to.eql([\"Lux\", \"Kai'Sa\"]);",
                   "    pm.expect(p.lookingNow).to.be.true;",
                   "    pm.expect(p.bio).to.eql(\"Gram wieczorami.\\nBez tiltu.\");",
+                  "});",
+                  "pm.test(\"birthDate is saved and age calculated from it\", () => {",
+                  "    const p = pm.response.json().profile;",
+                  "    const now = new Date();",
+                  "    const hadBirthday = now.getUTCMonth() > 2 || (now.getUTCMonth() === 2 && now.getUTCDate() >= 14);",
+                  "    pm.expect(p.birthDate).to.eql(\"2005-03-14\");",
+                  "    pm.expect(p.age).to.eql(now.getUTCFullYear() - 2005 - (hadBirthday ? 0 : 1));",
                   "});"
                 ]
               }
@@ -2506,6 +2588,7 @@
                   "    pm.expect(p.username).to.eql(pm.environment.get(\"username\"));",
                   "    pm.expect(p.rank).to.eql(\"GOLD\");",
                   "    pm.expect(p).to.not.have.property(\"discord\");",
+                  "    pm.expect(p).to.not.have.property(\"birthDate\");",
                   "});"
                 ]
               }
@@ -3138,6 +3221,7 @@
                   "    pm.expect(a.username).to.eql(pm.environment.get(\"username\"));",
                   "    pm.expect(a.rank).to.eql(\"GOLD\");",
                   "    pm.expect(a).to.not.have.property(\"discord\");",
+                  "    pm.expect(a).to.not.have.property(\"birthDate\");",
                   "});"
                 ]
               }

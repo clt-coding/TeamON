@@ -16,6 +16,7 @@ const profile: PlayerProfile = {
   positions: ["MID", "TOP"],
   languages: ["PL", "EN"],
   gender: "UNSPECIFIED",
+  birthDate: "2005-03-14",
   age: 21,
   yearsPlaying: 3,
   voiceChat: "ANY",
@@ -40,7 +41,7 @@ const input: ProfileInput = {
   positions: ["MID", "TOP"],
   languages: ["PL", "EN"],
   gender: "UNSPECIFIED",
-  age: 21,
+  birthDate: "2005-03-14",
   yearsPlaying: 3,
   voiceChat: "ANY",
   playStyle: "CASUAL",
@@ -111,19 +112,20 @@ describe("updateMyProfile", () => {
 
   it("throws invalid_field with the name of the invalid field", async () => {
     mockFetch(
-      jsonResponse(400, { error: "must be between 13 and 100", code: "invalid_field", field: "age" }),
+      jsonResponse(400, { error: "you must be at least 13 years old", code: "invalid_field", field: "birthDate" }),
     );
 
-    const err = await updateMyProfile({ ...input, age: 7 }).catch((e: unknown) => e);
+    const err = await updateMyProfile({ ...input, birthDate: "2020-01-01" }).catch((e: unknown) => e);
 
     expect(err).toBeInstanceOf(ApiError);
-    expect(err).toMatchObject({ status: 400, code: "invalid_field", field: "age", message: "must be between 13 and 100" });
+    expect(err).toMatchObject({ status: 400, code: "invalid_field", field: "birthDate", message: "you must be at least 13 years old" });
   });
 });
 
 describe("getPlayerProfile", () => {
   const pub: PublicPlayerProfile = { ...profile };
   delete (pub as Partial<PlayerProfile>).discord;
+  delete (pub as Partial<PlayerProfile>).birthDate;
   delete (pub as Partial<PlayerProfile>).presenceStatus;
 
   it("returns the public profile", async () => {
@@ -165,7 +167,7 @@ describe("toProfileInput", () => {
       positions: [],
       languages: [],
       gender: "UNSPECIFIED",
-      age: null,
+      birthDate: null,
       yearsPlaying: null,
       voiceChat: "ANY",
       playStyle: "CASUAL",

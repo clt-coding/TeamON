@@ -340,19 +340,38 @@ func TestCompleteRegistration(t *testing.T) {
 		Username:        "  Nyxie ",
 		Password:        "correct horse",
 		PasswordConfirm: "correct horse",
+		BirthDate:       strPtr(" 2005-03-14 "),
 	})
 	if err != nil {
 		t.Fatalf("CompleteRegistration() error = %v", err)
 	}
 
-	if c := e.users.completed; c.id != "user-1" || c.username != "Nyxie" || c.hash != "hashed:correct horse" {
-		t.Errorf("stored %+v; want trimmed username and the hashed password", c)
+	if c := e.users.completed; c.id != "user-1" || c.username != "Nyxie" || c.hash != "hashed:correct horse" ||
+		c.birthDate == nil || *c.birthDate != "2005-03-14" {
+		t.Errorf("stored %+v; want trimmed username and birth date, and the hashed password", c)
 	}
 	if got := e.tokens.issued; len(got) != 1 || got[0] != (issued{"user-1", "session-9", true}) {
 		t.Errorf("issued = %+v, want a registration-complete token for the same session", got)
 	}
 	if !res.User.RegistrationComplete() || res.AccessToken == "" || res.RefreshToken != "" {
 		t.Errorf("result = %+v", res)
+	}
+}
+
+func TestCompleteRegistrationInvalidBirthDate(t *testing.T) {
+	tooYoung := time.Now().UTC().AddDate(-12, 0, 0).Format(time.DateOnly)
+	for _, date := range []string{"14.03.2005", tooYoung} {
+		e := newTestEnv()
+		_, err := e.svc.CompleteRegistration(context.Background(), RegisterInput{
+			UserID: "user-1", SessionID: "s", Username: "Nyxie", Password: "correct horse", PasswordConfirm: "correct horse", BirthDate: &date,
+		})
+		var fe *domain.FieldError
+		if !errors.As(err, &fe) || fe.Field != "birthDate" {
+			t.Errorf("%s: error = %v, want a FieldError for birthDate", date, err)
+		}
+		if e.users.completed.id != "" {
+			t.Errorf("%s: the registration was completed anyway", date)
+		}
 	}
 }
 

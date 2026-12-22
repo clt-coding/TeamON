@@ -74,7 +74,7 @@ func (a *testAPI) newPlayer(name string) (device, string) {
 		a.t.Fatal(err)
 	}
 	hash := "$argon2id$v=19$m=19456,t=2,p=1$c2FsdHNhbHRzYWx0c2FsdA$aGFzaGhhc2hoYXNoaGFzaGhhc2hoYXNoaGFzaGhhc2g"
-	if _, err := users.CompleteRegistration(context.Background(), u.ID, username, hash); err != nil {
+	if _, err := users.CompleteRegistration(context.Background(), u.ID, username, hash, nil); err != nil {
 		a.t.Fatal(err)
 	}
 	return a.signIn(u.ID), username

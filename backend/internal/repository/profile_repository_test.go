@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
@@ -32,7 +33,7 @@ func newPlayer(t *testing.T, db *pgxpool.Pool) (id, username string) {
 		t.Fatal(err)
 	}
 	username = uniqueName()
-	if _, err := users.CompleteRegistration(context.Background(), u.ID, username, testHash); err != nil {
+	if _, err := users.CompleteRegistration(context.Background(), u.ID, username, testHash, nil); err != nil {
 		t.Fatal(err)
 	}
 	return u.ID, username
@@ -89,7 +90,7 @@ func TestProfileUpsert(t *testing.T) {
 		Positions:         []string{"SUPPORT", "MID"},
 		Languages:         []string{"PL", "EN"},
 		Gender:            "FEMALE",
-		Age:               ptr(22),
+		BirthDate:         ptr("2004-02-29"),
 		YearsPlaying:      ptr(5),
 		VoiceChatPref:     "VOICE",
 		PlayStyle:         "RANKED_DUO",
@@ -156,14 +157,14 @@ func TestProfileGetPublicByUsername(t *testing.T) {
 	}
 
 	saved, err := profiles.Upsert(ctx, id, domain.ProfileInput{
-		DiscordTag: ptr("secret"), CountryCode: ptr("PL"), Positions: []string{"MID"},
+		DiscordTag: ptr("secret"), BirthDate: ptr(yearsAgo(20)), CountryCode: ptr("PL"), Positions: []string{"MID"},
 		Gender: "UNSPECIFIED", VoiceChatPref: "ANY", PlayStyle: "CASUAL",
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	// Found in any case, without the Discord tag.
+	// Found in any case, without the Discord tag and the birth date.
 	p, err := profiles.GetPublicByUsername(ctx, strings.ToUpper(username))
 	if err != nil {
 		t.Fatalf("GetPublicByUsername() error = %v", err)
@@ -171,7 +172,13 @@ func TestProfileGetPublicByUsername(t *testing.T) {
 	if p.DiscordTag != nil {
 		t.Errorf("public profile has the Discord tag %q", *p.DiscordTag)
 	}
-	saved.DiscordTag = nil
+	if p.BirthDate != nil {
+		t.Errorf("public profile has the birth date %q", *p.BirthDate)
+	}
+	if p.Age == nil || *p.Age != 20 {
+		t.Errorf("public age = %v, want 20", p.Age)
+	}
+	saved.DiscordTag, saved.BirthDate = nil, nil
 	if !reflect.DeepEqual(p, saved) {
 		t.Errorf("public profile =\n%+v\nwant\n%+v", p, saved)
 	}
@@ -184,12 +191,54 @@ func TestProfileGetPublicByUsername(t *testing.T) {
 	}
 }
 
+// yearsAgo is today's date n years ago: someone born then is n years old.
+func yearsAgo(n int) string {
+	return time.Now().UTC().AddDate(-n, 0, 0).Format(time.DateOnly)
+}
+
+func TestProfileAge(t *testing.T) {
+	db := testDB(t)
+	profiles := NewProfileRepository(db)
+	ctx := context.Background()
+	id := newRegisteredUser(t, db)
+	in := domain.ProfileInput{Gender: "UNSPECIFIED", VoiceChatPref: "ANY", PlayStyle: "CASUAL"}
+
+	dayAfter := time.Now().UTC().AddDate(-20, 0, 1).Format(time.DateOnly)
+	for date, want := range map[string]int{
+		yearsAgo(13): 13, // the youngest allowed
+		yearsAgo(20): 20, // birthday today
+		dayAfter:     19, // birthday tomorrow
+	} {
+		in.BirthDate = &date
+		p, err := profiles.Upsert(ctx, id, in)
+		if err != nil {
+			t.Fatalf("born %s: %v", date, err)
+		}
+		if p.Age == nil || *p.Age != want || p.BirthDate == nil || *p.BirthDate != date {
+			t.Errorf("born %s: age %v, birth date %v; want age %d", date, p.Age, p.BirthDate, want)
+		}
+	}
+
+	in.BirthDate = nil
+	if p, err := profiles.Upsert(ctx, id, in); err != nil || p.Age != nil || p.BirthDate != nil {
+		t.Errorf("no birth date: %+v, %v; want no age", p, err)
+	}
+
+	// The database has the last word too.
+	for _, date := range []string{yearsAgo(12), yearsAgo(-1)} {
+		in.BirthDate = &date
+		if _, err := profiles.Upsert(ctx, id, in); err == nil {
+			t.Errorf("born %s: saved, want the check constraint to refuse it", date)
+		}
+	}
+}
+
 // inputOf returns the editable fields of a profile.
 func inputOf(p *domain.Profile) domain.ProfileInput {
 	return domain.ProfileInput{
 		DiscordTag: p.DiscordTag, RiotID: p.RiotID, CountryCode: p.CountryCode,
 		RankTier: p.RankTier, RankDivision: p.RankDivision, Positions: p.Positions,
-		Languages: p.Languages, Gender: p.Gender, Age: p.Age, YearsPlaying: p.YearsPlaying,
+		Languages: p.Languages, Gender: p.Gender, BirthDate: p.BirthDate, YearsPlaying: p.YearsPlaying,
 		VoiceChatPref: p.VoiceChatPref, PlayStyle: p.PlayStyle, LookingNow: p.LookingNow,
 		Bio: p.Bio, FavoriteChampions: p.FavoriteChampions, Interests: p.Interests,
 	}
